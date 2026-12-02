@@ -9,7 +9,7 @@ import com.cognitivedynamics.noisegen.FastNoiseLite.*;
  * Measures millions of noise points generated per second for each noise type
  * and configuration, similar to the original FastNoiseLite benchmarks.
  *
- * Run with: mvn exec:java -Dexec.mainClass="com.cognitivedynamics.noisegen.benchmark.NoiseBenchmark"
+ * Run from the repository root with {@code mvn -pl noisegen-lib test-compile exec:java}.
  * Or run the main method directly from your IDE.
  */
 public class NoiseBenchmark {
@@ -17,9 +17,16 @@ public class NoiseBenchmark {
     // Benchmark configuration
     private static final int WARMUP_ITERATIONS = 3;
     private static final int BENCHMARK_ITERATIONS = 5;
-    private static final int POINTS_PER_ITERATION = 10_000_000; // 10 million points
-    private static final int GRID_SIZE = 2154; // ~10M points when squared (for 2D)
-    private static final int GRID_SIZE_3D = 215; // ~10M points when cubed (for 3D)
+    private static final int GRID_SIZE_2D = 2154;
+    private static final int GRID_SIZE_3D = 215;
+    private static final int GRID_SIZE_4D = 56;
+    static final long POINTS_2D = (long) GRID_SIZE_2D * GRID_SIZE_2D;
+    static final long POINTS_3D = (long) GRID_SIZE_3D * GRID_SIZE_3D * GRID_SIZE_3D;
+    static final long POINTS_4D = (long) GRID_SIZE_4D * GRID_SIZE_4D * GRID_SIZE_4D * GRID_SIZE_4D;
+
+    // Publish each completed result once so that the JVM must evaluate the timed work.
+    private static volatile double checksum;
+    private static volatile Object bulkResult;
 
     public static void main(String[] args) {
         System.out.println("═══════════════════════════════════════════════════════════════════════");
@@ -88,7 +95,20 @@ public class NoiseBenchmark {
             System.getProperty("os.arch"));
         System.out.printf("  Available CPUs:  %d%n", runtime.availableProcessors());
         System.out.printf("  Max Memory:      %d MB%n", runtime.maxMemory() / (1024 * 1024));
-        System.out.printf("  Points/iter:     %,d%n", POINTS_PER_ITERATION);
+        System.out.printf("  Scalar points per iteration: 2D %,d | 3D %,d | 4D %,d%n", POINTS_2D, POINTS_3D, POINTS_4D);
+    }
+
+    private static void measure(String name, long pointsPerIteration, Runnable iteration) {
+        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
+            iteration.run();
+        }
+        long start = System.nanoTime();
+        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
+            iteration.run();
+        }
+        long elapsedNanos = System.nanoTime() - start;
+        double millionPointsPerSecond = pointsPerIteration * BENCHMARK_ITERATIONS * 1_000d / elapsedNanos;
+        System.out.printf("  %-24s %12.2f%n", name, millionPointsPerSecond);
     }
 
     private static void run2DBenchmarks() {
@@ -162,36 +182,17 @@ public class NoiseBenchmark {
         noise.SetNoiseType(noiseType);
         noise.SetFrequency(0.01f);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            run2DIteration(noise);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            run2DIteration(noise);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", name, millionPointsPerSecond);
+        measure(name, POINTS_2D, () -> checksum = run2DIteration(noise));
     }
 
-    private static float run2DIteration(FastNoiseLite noise) {
+    static float run2DIteration(FastNoiseLite noise) {
         float sum = 0;
-        int idx = 0;
-        for (int y = 0; y < GRID_SIZE && idx < POINTS_PER_ITERATION; y++) {
-            for (int x = 0; x < GRID_SIZE && idx < POINTS_PER_ITERATION; x++) {
+        for (int y = 0; y < GRID_SIZE_2D; y++) {
+            for (int x = 0; x < GRID_SIZE_2D; x++) {
                 sum += noise.GetNoise(x, y);
-                idx++;
             }
         }
-        return sum; // Prevent dead code elimination
+        return sum;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -203,34 +204,15 @@ public class NoiseBenchmark {
         noise.SetNoiseType(noiseType);
         noise.SetFrequency(0.01f);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            run3DIteration(noise);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            run3DIteration(noise);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", name, millionPointsPerSecond);
+        measure(name, POINTS_3D, () -> checksum = run3DIteration(noise));
     }
 
-    private static float run3DIteration(FastNoiseLite noise) {
+    static float run3DIteration(FastNoiseLite noise) {
         float sum = 0;
-        int idx = 0;
-        for (int z = 0; z < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; z++) {
-            for (int y = 0; y < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; y++) {
-                for (int x = 0; x < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; x++) {
+        for (int z = 0; z < GRID_SIZE_3D; z++) {
+            for (int y = 0; y < GRID_SIZE_3D; y++) {
+                for (int x = 0; x < GRID_SIZE_3D; x++) {
                     sum += noise.GetNoise(x, y, z);
-                    idx++;
                 }
             }
         }
@@ -246,36 +228,16 @@ public class NoiseBenchmark {
         noise.SetNoiseType(noiseType);
         noise.SetFrequency(0.01f);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            run4DIteration(noise);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            run4DIteration(noise);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", name, millionPointsPerSecond);
+        measure(name, POINTS_4D, () -> checksum = run4DIteration(noise));
     }
 
-    private static float run4DIteration(FastNoiseLite noise) {
+    static float run4DIteration(FastNoiseLite noise) {
         float sum = 0;
-        int size = 56; // 56^4 ≈ 10M
-        int idx = 0;
-        for (int w = 0; w < size && idx < POINTS_PER_ITERATION; w++) {
-            for (int z = 0; z < size && idx < POINTS_PER_ITERATION; z++) {
-                for (int y = 0; y < size && idx < POINTS_PER_ITERATION; y++) {
-                    for (int x = 0; x < size && idx < POINTS_PER_ITERATION; x++) {
+        for (int w = 0; w < GRID_SIZE_4D; w++) {
+            for (int z = 0; z < GRID_SIZE_4D; z++) {
+                for (int y = 0; y < GRID_SIZE_4D; y++) {
+                    for (int x = 0; x < GRID_SIZE_4D; x++) {
                         sum += noise.GetNoise(x, y, z, w);
-                        idx++;
                     }
                 }
             }
@@ -294,24 +256,7 @@ public class NoiseBenchmark {
         noise.SetFractalOctaves(4);
         noise.SetFrequency(0.01f);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            run3DIteration(noise);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            run3DIteration(noise);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", name, millionPointsPerSecond);
+        measure(name, POINTS_3D, () -> checksum = run3DIteration(noise));
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -325,34 +270,15 @@ public class NoiseBenchmark {
 
         var chunked = new com.cognitivedynamics.noisegen.spatial.ChunkedNoise(base, 1000.0);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runChunkedIteration(chunked);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runChunkedIteration(chunked);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "ChunkedNoise", millionPointsPerSecond);
+        measure("ChunkedNoise", POINTS_2D, () -> checksum = runChunkedIteration(chunked));
     }
 
     private static float runChunkedIteration(com.cognitivedynamics.noisegen.spatial.ChunkedNoise noise) {
         float sum = 0;
-        int idx = 0;
         double offset = 1_000_000_000.0; // Test at large coordinates
-        for (int y = 0; y < GRID_SIZE && idx < POINTS_PER_ITERATION; y++) {
-            for (int x = 0; x < GRID_SIZE && idx < POINTS_PER_ITERATION; x++) {
+        for (int y = 0; y < GRID_SIZE_2D; y++) {
+            for (int x = 0; x < GRID_SIZE_2D; x++) {
                 sum += noise.getNoise(offset + x, offset + y);
-                idx++;
             }
         }
         return sum;
@@ -365,34 +291,15 @@ public class NoiseBenchmark {
 
         var precise = new com.cognitivedynamics.noisegen.spatial.DoublePrecisionNoise(base);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runDoublePrecisionIteration(precise);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runDoublePrecisionIteration(precise);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "DoublePrecision", millionPointsPerSecond);
+        measure("DoublePrecision", POINTS_2D, () -> checksum = runDoublePrecisionIteration(precise));
     }
 
     private static float runDoublePrecisionIteration(com.cognitivedynamics.noisegen.spatial.DoublePrecisionNoise noise) {
         float sum = 0;
-        int idx = 0;
         double offset = 1_000_000_000_000.0; // Test at astronomical coordinates
-        for (int y = 0; y < GRID_SIZE && idx < POINTS_PER_ITERATION; y++) {
-            for (int x = 0; x < GRID_SIZE && idx < POINTS_PER_ITERATION; x++) {
+        for (int y = 0; y < GRID_SIZE_2D; y++) {
+            for (int x = 0; x < GRID_SIZE_2D; x++) {
                 sum += noise.getNoise(offset + x, offset + y);
-                idx++;
             }
         }
         return sum;
@@ -405,33 +312,14 @@ public class NoiseBenchmark {
 
         var tiled = new com.cognitivedynamics.noisegen.spatial.TiledNoise(base, 256, 256);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runTiledIteration(tiled);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runTiledIteration(tiled);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "TiledNoise", millionPointsPerSecond);
+        measure("TiledNoise", POINTS_2D, () -> checksum = runTiledIteration(tiled));
     }
 
     private static float runTiledIteration(com.cognitivedynamics.noisegen.spatial.TiledNoise noise) {
         float sum = 0;
-        int idx = 0;
-        for (int y = 0; y < GRID_SIZE && idx < POINTS_PER_ITERATION; y++) {
-            for (int x = 0; x < GRID_SIZE && idx < POINTS_PER_ITERATION; x++) {
+        for (int y = 0; y < GRID_SIZE_2D; y++) {
+            for (int x = 0; x < GRID_SIZE_2D; x++) {
                 sum += noise.getNoise(x % 256, y % 256);
-                idx++;
             }
         }
         return sum;
@@ -446,35 +334,16 @@ public class NoiseBenchmark {
 
         var lod = new com.cognitivedynamics.noisegen.spatial.LODNoise(base, 8);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runLODIteration(lod);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runLODIteration(lod);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "LODNoise", millionPointsPerSecond);
+        measure("LODNoise", POINTS_2D, () -> checksum = runLODIteration(lod));
     }
 
     private static float runLODIteration(com.cognitivedynamics.noisegen.spatial.LODNoise noise) {
         float sum = 0;
-        int idx = 0;
-        for (int y = 0; y < GRID_SIZE && idx < POINTS_PER_ITERATION; y++) {
-            for (int x = 0; x < GRID_SIZE && idx < POINTS_PER_ITERATION; x++) {
+        for (int y = 0; y < GRID_SIZE_2D; y++) {
+            for (int x = 0; x < GRID_SIZE_2D; x++) {
                 // Simulate varying distance (near to far)
                 float distance = (x + y) * 0.5f;
                 sum += noise.getNoise(x, y, distance);
-                idx++;
             }
         }
         return sum;
@@ -499,33 +368,14 @@ public class NoiseBenchmark {
     private static void benchmarkWaveletNoise() {
         var wavelet = new com.cognitivedynamics.noisegen.generators.WaveletNoiseGen(1337, 128);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runWaveletIteration(wavelet);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runWaveletIteration(wavelet);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "WaveletNoise 2D", millionPointsPerSecond);
+        measure("WaveletNoise 2D", POINTS_2D, () -> checksum = runWaveletIteration(wavelet));
     }
 
     private static float runWaveletIteration(com.cognitivedynamics.noisegen.generators.WaveletNoiseGen noise) {
         float sum = 0;
-        int idx = 0;
-        for (int y = 0; y < GRID_SIZE && idx < POINTS_PER_ITERATION; y++) {
-            for (int x = 0; x < GRID_SIZE && idx < POINTS_PER_ITERATION; x++) {
+        for (int y = 0; y < GRID_SIZE_2D; y++) {
+            for (int x = 0; x < GRID_SIZE_2D; x++) {
                 sum += noise.sample2D(x * 0.01f, y * 0.01f);
-                idx++;
             }
         }
         return sum;
@@ -534,33 +384,14 @@ public class NoiseBenchmark {
     private static void benchmarkSparseConvolution() {
         var sparse = new com.cognitivedynamics.noisegen.spatial.SparseConvolutionNoise(1337);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runSparseIteration(sparse);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runSparseIteration(sparse);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "SparseConvolution", millionPointsPerSecond);
+        measure("SparseConvolution", POINTS_2D, () -> checksum = runSparseIteration(sparse));
     }
 
     private static float runSparseIteration(com.cognitivedynamics.noisegen.spatial.SparseConvolutionNoise noise) {
         float sum = 0;
-        int idx = 0;
-        for (int y = 0; y < GRID_SIZE && idx < POINTS_PER_ITERATION; y++) {
-            for (int x = 0; x < GRID_SIZE && idx < POINTS_PER_ITERATION; x++) {
+        for (int y = 0; y < GRID_SIZE_2D; y++) {
+            for (int x = 0; x < GRID_SIZE_2D; x++) {
                 sum += noise.getNoise(x * 0.1f, y * 0.1f);
-                idx++;
             }
         }
         return sum;
@@ -573,33 +404,14 @@ public class NoiseBenchmark {
 
         var hierarchical = new com.cognitivedynamics.noisegen.spatial.HierarchicalNoise(base, 8);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runHierarchicalIteration(hierarchical);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runHierarchicalIteration(hierarchical);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "HierarchicalNoise", millionPointsPerSecond);
+        measure("HierarchicalNoise", POINTS_2D, () -> checksum = runHierarchicalIteration(hierarchical));
     }
 
     private static float runHierarchicalIteration(com.cognitivedynamics.noisegen.spatial.HierarchicalNoise noise) {
         float sum = 0;
-        int idx = 0;
-        for (int y = 0; y < GRID_SIZE && idx < POINTS_PER_ITERATION; y++) {
-            for (int x = 0; x < GRID_SIZE && idx < POINTS_PER_ITERATION; x++) {
+        for (int y = 0; y < GRID_SIZE_2D; y++) {
+            for (int x = 0; x < GRID_SIZE_2D; x++) {
                 sum += noise.sampleCumulative(x, y, 4); // 4 levels
-                idx++;
             }
         }
         return sum;
@@ -612,53 +424,19 @@ public class NoiseBenchmark {
 
         var turbulence = new com.cognitivedynamics.noisegen.spatial.TurbulenceNoise(base, 0.01f);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runCurlIteration(turbulence);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runCurlIteration(turbulence);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "Curl3D", millionPointsPerSecond);
+        measure("Curl3D", POINTS_3D, () -> checksum = runCurlIteration(turbulence));
 
         // Also benchmark curlFBm3D
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runCurlFBmIteration(turbulence);
-        }
-
-        totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runCurlFBmIteration(turbulence);
-            totalTime += System.nanoTime() - start;
-        }
-
-        avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "CurlFBm3D (4 oct)", millionPointsPerSecond);
+        measure("CurlFBm3D (4 oct)", POINTS_3D, () -> checksum = runCurlFBmIteration(turbulence));
     }
 
     private static float runCurlIteration(com.cognitivedynamics.noisegen.spatial.TurbulenceNoise turbulence) {
         float sum = 0;
-        int idx = 0;
-        for (int z = 0; z < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; z++) {
-            for (int y = 0; y < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; y++) {
-                for (int x = 0; x < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; x++) {
+        for (int z = 0; z < GRID_SIZE_3D; z++) {
+            for (int y = 0; y < GRID_SIZE_3D; y++) {
+                for (int x = 0; x < GRID_SIZE_3D; x++) {
                     float[] curl = turbulence.curl3D(x, y, z);
                     sum += curl[0] + curl[1] + curl[2];
-                    idx++;
                 }
             }
         }
@@ -667,13 +445,11 @@ public class NoiseBenchmark {
 
     private static float runCurlFBmIteration(com.cognitivedynamics.noisegen.spatial.TurbulenceNoise turbulence) {
         float sum = 0;
-        int idx = 0;
-        for (int z = 0; z < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; z++) {
-            for (int y = 0; y < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; y++) {
-                for (int x = 0; x < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; x++) {
+        for (int z = 0; z < GRID_SIZE_3D; z++) {
+            for (int y = 0; y < GRID_SIZE_3D; y++) {
+                for (int x = 0; x < GRID_SIZE_3D; x++) {
                     float[] curl = turbulence.curlFBm3D(x, y, z, 4);
                     sum += curl[0] + curl[1] + curl[2];
-                    idx++;
                 }
             }
         }
@@ -699,76 +475,25 @@ public class NoiseBenchmark {
         // Benchmark analytical derivatives
         derivatives.setUseAnalytical(true);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runDerivativeIteration(derivatives);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runDerivativeIteration(derivatives);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "Analytical 2D", millionPointsPerSecond);
+        measure("Analytical 2D", POINTS_2D, () -> checksum = runDerivativeIteration(derivatives));
 
         // Benchmark numerical derivatives
         derivatives.setUseAnalytical(false);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runDerivativeIteration(derivatives);
-        }
-
-        // Benchmark
-        totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runDerivativeIteration(derivatives);
-            totalTime += System.nanoTime() - start;
-        }
-
-        avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "Numerical 2D", millionPointsPerSecond);
+        measure("Numerical 2D", POINTS_2D, () -> checksum = runDerivativeIteration(derivatives));
 
         // Numerical 3D
         derivatives.setUseAnalytical(false);
 
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runDerivative3DIteration(derivatives);
-        }
-
-        totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runDerivative3DIteration(derivatives);
-            totalTime += System.nanoTime() - start;
-        }
-
-        avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "Numerical 3D", millionPointsPerSecond);
+        measure("Numerical 3D", POINTS_3D, () -> checksum = runDerivative3DIteration(derivatives));
     }
 
     private static float runDerivativeIteration(com.cognitivedynamics.noisegen.derivatives.NoiseDerivatives derivatives) {
         float sum = 0;
-        int idx = 0;
-        for (int y = 0; y < GRID_SIZE && idx < POINTS_PER_ITERATION; y++) {
-            for (int x = 0; x < GRID_SIZE && idx < POINTS_PER_ITERATION; x++) {
+        for (int y = 0; y < GRID_SIZE_2D; y++) {
+            for (int x = 0; x < GRID_SIZE_2D; x++) {
                 var result = derivatives.getNoiseWithGradient2D(x, y);
                 sum += result.value + result.dx + result.dy;
-                idx++;
             }
         }
         return sum;
@@ -776,13 +501,11 @@ public class NoiseBenchmark {
 
     private static float runDerivative3DIteration(com.cognitivedynamics.noisegen.derivatives.NoiseDerivatives derivatives) {
         float sum = 0;
-        int idx = 0;
-        for (int z = 0; z < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; z++) {
-            for (int y = 0; y < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; y++) {
-                for (int x = 0; x < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; x++) {
+        for (int z = 0; z < GRID_SIZE_3D; z++) {
+            for (int y = 0; y < GRID_SIZE_3D; y++) {
+                for (int x = 0; x < GRID_SIZE_3D; x++) {
                     var result = derivatives.getNoiseWithGradient3D(x, y, z);
                     sum += result.value + result.dx + result.dy + result.dz;
-                    idx++;
                 }
             }
         }
@@ -805,24 +528,7 @@ public class NoiseBenchmark {
         noise2D.SetDomainWarpAmp(30f);
         noise2D.SetFrequency(0.01f);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runDomainWarp2DIteration(noise2D);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runDomainWarp2DIteration(noise2D);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "OpenSimplex2 2D", millionPointsPerSecond);
+        measure("OpenSimplex2 2D", POINTS_2D, () -> checksum = runDomainWarp2DIteration(noise2D));
 
         // 3D Domain Warp
         FastNoiseLite noise3D = new FastNoiseLite(1337);
@@ -830,24 +536,7 @@ public class NoiseBenchmark {
         noise3D.SetDomainWarpAmp(30f);
         noise3D.SetFrequency(0.01f);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runDomainWarp3DIteration(noise3D);
-        }
-
-        // Benchmark
-        totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runDomainWarp3DIteration(noise3D);
-            totalTime += System.nanoTime() - start;
-        }
-
-        avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "OpenSimplex2 3D", millionPointsPerSecond);
+        measure("OpenSimplex2 3D", POINTS_3D, () -> checksum = runDomainWarp3DIteration(noise3D));
 
         // Fractal Domain Warp 2D
         FastNoiseLite noiseFractal = new FastNoiseLite(1337);
@@ -857,35 +546,16 @@ public class NoiseBenchmark {
         noiseFractal.SetDomainWarpAmp(30f);
         noiseFractal.SetFrequency(0.01f);
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runDomainWarp2DIteration(noiseFractal);
-        }
-
-        // Benchmark
-        totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runDomainWarp2DIteration(noiseFractal);
-            totalTime += System.nanoTime() - start;
-        }
-
-        avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "Progressive 2D", millionPointsPerSecond);
+        measure("Progressive 2D", POINTS_2D, () -> checksum = runDomainWarp2DIteration(noiseFractal));
     }
 
     private static float runDomainWarp2DIteration(FastNoiseLite noise) {
         float sum = 0;
-        int idx = 0;
-        for (int y = 0; y < GRID_SIZE && idx < POINTS_PER_ITERATION; y++) {
-            for (int x = 0; x < GRID_SIZE && idx < POINTS_PER_ITERATION; x++) {
+        for (int y = 0; y < GRID_SIZE_2D; y++) {
+            for (int x = 0; x < GRID_SIZE_2D; x++) {
                 com.cognitivedynamics.noisegen.Vector2 coord = new com.cognitivedynamics.noisegen.Vector2(x, y);
                 noise.DomainWarp(coord);
                 sum += coord.x + coord.y;
-                idx++;
             }
         }
         return sum;
@@ -893,14 +563,12 @@ public class NoiseBenchmark {
 
     private static float runDomainWarp3DIteration(FastNoiseLite noise) {
         float sum = 0;
-        int idx = 0;
-        for (int z = 0; z < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; z++) {
-            for (int y = 0; y < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; y++) {
-                for (int x = 0; x < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; x++) {
+        for (int z = 0; z < GRID_SIZE_3D; z++) {
+            for (int y = 0; y < GRID_SIZE_3D; y++) {
+                for (int x = 0; x < GRID_SIZE_3D; x++) {
                     com.cognitivedynamics.noisegen.Vector3 coord = new com.cognitivedynamics.noisegen.Vector3(x, y, z);
                     noise.DomainWarp(coord);
                     sum += coord.x + coord.y + coord.z;
-                    idx++;
                 }
             }
         }
@@ -1006,7 +674,7 @@ public class NoiseBenchmark {
     }
 
     private static void runGraphComplexBenchmarks() {
-        System.out.println("  Complex Graph Configurations - 2D (million points/second):");
+        System.out.println("  Complex Graph Configurations (million points/second):");
         System.out.println("  ───────────────────────────────────────────────────────────────────");
         System.out.printf("    %-24s %12s%n", "Configuration", "M points/s");
         System.out.println("    ────────────────────────────────────────");
@@ -1070,33 +738,14 @@ public class NoiseBenchmark {
     private static void benchmarkGraphNode2D(String name, com.cognitivedynamics.noisegen.graph.NoiseNode node) {
         int seed = 1337;
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runGraphNode2DIteration(node, seed);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runGraphNode2DIteration(node, seed);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("    %-24s %12.2f%n", name, millionPointsPerSecond);
+        measure(name, POINTS_2D, () -> checksum = runGraphNode2DIteration(node, seed));
     }
 
     private static double runGraphNode2DIteration(com.cognitivedynamics.noisegen.graph.NoiseNode node, int seed) {
         double sum = 0;
-        int idx = 0;
-        for (int y = 0; y < GRID_SIZE && idx < POINTS_PER_ITERATION; y++) {
-            for (int x = 0; x < GRID_SIZE && idx < POINTS_PER_ITERATION; x++) {
+        for (int y = 0; y < GRID_SIZE_2D; y++) {
+            for (int x = 0; x < GRID_SIZE_2D; x++) {
                 sum += node.evaluate2D(seed, x, y);
-                idx++;
             }
         }
         return sum;
@@ -1105,34 +754,15 @@ public class NoiseBenchmark {
     private static void benchmarkGraphNode3D(String name, com.cognitivedynamics.noisegen.graph.NoiseNode node) {
         int seed = 1337;
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runGraphNode3DIteration(node, seed);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runGraphNode3DIteration(node, seed);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("    %-24s %12.2f%n", name, millionPointsPerSecond);
+        measure(name, POINTS_3D, () -> checksum = runGraphNode3DIteration(node, seed));
     }
 
     private static double runGraphNode3DIteration(com.cognitivedynamics.noisegen.graph.NoiseNode node, int seed) {
         double sum = 0;
-        int idx = 0;
-        for (int z = 0; z < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; z++) {
-            for (int y = 0; y < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; y++) {
-                for (int x = 0; x < GRID_SIZE_3D && idx < POINTS_PER_ITERATION; x++) {
+        for (int z = 0; z < GRID_SIZE_3D; z++) {
+            for (int y = 0; y < GRID_SIZE_3D; y++) {
+                for (int x = 0; x < GRID_SIZE_3D; x++) {
                     sum += node.evaluate3D(seed, x, y, z);
-                    idx++;
                 }
             }
         }
@@ -1143,99 +773,27 @@ public class NoiseBenchmark {
             com.cognitivedynamics.noisegen.graph.util.BulkEvaluator bulk,
             com.cognitivedynamics.noisegen.graph.NoiseNode node, int size) {
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            bulk.fill2D(node, size, size, 0, 0, 1.0);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        int totalPoints = size * size;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            bulk.fill2D(node, size, size, 0, 0, 1.0);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (totalPoints / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("    %-24s %12.2f%n", name, millionPointsPerSecond);
+        measure(name, (long) size * size, () -> bulkResult = bulk.fill2D(node, size, size, 0, 0, 1.0));
     }
 
     private static void benchmarkBulkFill2DFlat(String name,
             com.cognitivedynamics.noisegen.graph.util.BulkEvaluator bulk,
             com.cognitivedynamics.noisegen.graph.NoiseNode node, int size) {
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            bulk.fill2DFlat(node, size, size, 0, 0, 1.0);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        int totalPoints = size * size;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            bulk.fill2DFlat(node, size, size, 0, 0, 1.0);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (totalPoints / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("    %-24s %12.2f%n", name, millionPointsPerSecond);
+        measure(name, (long) size * size, () -> bulkResult = bulk.fill2DFlat(node, size, size, 0, 0, 1.0));
     }
 
     private static void benchmarkBulkFill2DFloat(String name,
             com.cognitivedynamics.noisegen.graph.util.BulkEvaluator bulk,
             com.cognitivedynamics.noisegen.graph.NoiseNode node, int size) {
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            bulk.fill2DFloat(node, size, size, 0, 0, 1.0);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        int totalPoints = size * size;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            bulk.fill2DFloat(node, size, size, 0, 0, 1.0);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (totalPoints / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("    %-24s %12.2f%n", name, millionPointsPerSecond);
+        measure(name, (long) size * size, () -> bulkResult = bulk.fill2DFloat(node, size, size, 0, 0, 1.0));
     }
 
     private static void benchmarkBulkFill3D(String name,
             com.cognitivedynamics.noisegen.graph.util.BulkEvaluator bulk,
             com.cognitivedynamics.noisegen.graph.NoiseNode node, int size) {
 
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            bulk.fill3D(node, size, size, size, 0, 0, 0, 1.0);
-        }
-
-        // Benchmark
-        long totalTime = 0;
-        int totalPoints = size * size * size;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            bulk.fill3D(node, size, size, size, 0, 0, 0, 1.0);
-            totalTime += System.nanoTime() - start;
-        }
-
-        double avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        double pointsPerSecond = (totalPoints / avgTimeMs) * 1000.0;
-        double millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("    %-24s %12.2f%n", name, millionPointsPerSecond);
+        measure(name, (long) size * size * size, () -> bulkResult = bulk.fill3D(node, size, size, size, 0, 0, 0, 1.0));
     }
 }

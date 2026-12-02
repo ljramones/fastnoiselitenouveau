@@ -72,15 +72,21 @@ public class LODNoise {
      * @param maxOctaves Maximum octaves at near distance
      * @param minOctaves Minimum octaves at far distance
      * @param nearDistance Distance at which max octaves are used
-     * @param farDistance Distance at which min octaves are used
+     * @param farDistance Distance at which min octaves are used. Short or reversed ranges
+     *                    extend by one unit or to the next representable float above nearDistance.
+     * @throws IllegalArgumentException if the endpoints are nonfinite or no larger finite far distance exists
      */
     public LODNoise(FastNoiseLite noise, int maxOctaves, int minOctaves,
                     float nearDistance, float farDistance) {
         this.noise = noise;
         this.maxOctaves = Math.max(1, maxOctaves);
         this.minOctaves = Math.max(1, Math.min(minOctaves, maxOctaves));
+        if (!Float.isFinite(nearDistance) || !Float.isFinite(farDistance) || nearDistance == Float.MAX_VALUE) {
+            throw new IllegalArgumentException("LOD requires finite distances and a representable far endpoint above nearDistance");
+        }
         this.nearDistance = nearDistance;
-        this.farDistance = Math.max(nearDistance + 1, farDistance);
+        float minimumFar = Math.max(nearDistance + 1f, Math.nextUp(nearDistance));
+        this.farDistance = Math.max(minimumFar, farDistance);
     }
 
     /**
@@ -212,8 +218,10 @@ public class LODNoise {
     }
 
     private float distanceDetail(float distance) {
-        float t = Math.clamp((distance - nearDistance) / (farDistance - nearDistance), 0f, 1f);
-        return maxOctaves - t * (maxOctaves - minOctaves);
+        if (Float.isNaN(distance)) throw new IllegalArgumentException("LOD distance must be a number");
+        double span = (double) farDistance - nearDistance;
+        double t = Math.clamp(((double) distance - nearDistance) / span, 0d, 1d);
+        return (float) (maxOctaves - t * (maxOctaves - minOctaves));
     }
 
     /**
@@ -228,6 +236,7 @@ public class LODNoise {
     }
 
     private float scaleDetail(float scale) {
+        if (Float.isNaN(scale)) throw new IllegalArgumentException("LOD scale must be a number");
         if (scale <= 0) return minOctaves;
         return Math.clamp(maxOctaves + (float) (Math.log(scale) / Math.log(2)), minOctaves, maxOctaves);
     }

@@ -100,6 +100,32 @@ class NoiseUtilsTest {
         }
     }
 
+    @Test
+    void latticeRoundingPreservesExactLargeIntegersAndTheSignedRange() {
+        long odd = (1L << 52) + 1;
+        assertEquals(odd, NoiseUtils.roundLattice(odd));
+        assertEquals(-odd, NoiseUtils.roundLattice(-odd));
+        assertEquals(Long.MIN_VALUE, NoiseUtils.roundLattice(-0x1p63));
+        assertEquals(Long.MAX_VALUE - 1023, NoiseUtils.roundLattice(Math.nextDown(0x1p63)));
+        for (double invalid : new double[]{Math.nextDown(-0x1p63), 0x1p63, Double.NaN,
+                Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+            assertThrows(IllegalArgumentException.class, () -> NoiseUtils.roundLattice(invalid));
+        }
+    }
+
+    @Test
+    void latticeRoundingDistinguishesHalfTiesFromTheirNeighbors() {
+        for (double tie : new double[]{0.5, 1.5, 2.5, 0x1p51 + 0.5}) {
+            long lower = (long) tie;
+            assertEquals(lower, NoiseUtils.roundLattice(Math.nextDown(tie)));
+            assertEquals(lower + 1, NoiseUtils.roundLattice(tie));
+            assertEquals(lower + 1, NoiseUtils.roundLattice(Math.nextUp(tie)));
+            assertEquals(-lower, NoiseUtils.roundLattice(Math.nextUp(-tie)));
+            assertEquals(-lower - 1, NoiseUtils.roundLattice(-tie));
+            assertEquals(-lower - 1, NoiseUtils.roundLattice(Math.nextDown(-tie)));
+        }
+    }
+
     @Nested
     @DisplayName("FastRound tests")
     class FastRoundTests {

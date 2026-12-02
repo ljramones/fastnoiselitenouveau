@@ -402,7 +402,7 @@ Available gradients:
 - `TiledNoise.HEAT_GRADIENT`
 
 ### LODNoise
-Distance-based level of detail blends samples from adjacent octave counts. Each call uses its own detail level.
+Distance-based level of detail blends samples from adjacent octave counts. Each call uses its own detail level. When the configured range is too short, the far endpoint extends by one unit or to the next representable float above the near endpoint, whichever is larger. Use `getFarDistance()` to read the effective endpoint.
 
 ```java
 FastNoiseLite base = new FastNoiseLite(1337);
@@ -413,7 +413,8 @@ LODNoise lod = new LODNoise(base, 8, 1, 0f, 1000f);
 
 // Near = full detail, far = fewer octaves
 float near = lod.getNoise(x, y, 0.0f);     // 8 octaves
-float far = lod.getNoise(x, y, 500.0f);    // 5 octaves
+float mid = lod.getNoise(x, y, 500.0f);    // Halfway between 4 and 5 octaves
+float far = lod.getNoise(x, y, 1000.0f);   // 1 octave
 ```
 
 ### TurbulenceNoise
@@ -735,10 +736,9 @@ particle.z += velocity[2] * dt;
 
 ## Performance Notes
 
-- **Value noise** is fastest, **Cellular** is slowest
-- Each fractal octave roughly halves performance
-- Analytical derivatives are ~4x faster than numerical
-- Node Graph has minimal overhead vs direct calls
+- Each additional fractal octave evaluates the base field again.
+- Plain 2D OpenSimplex2 computes the value and gradient together. Numerical derivatives evaluate the field at additional sample points.
+- See the [JDK 25 benchmarks](../README.md#benchmarks) for measured rates by generator, derivative method, and graph operation.
 - Use `BulkEvaluator` for grid generation
 
 ---

@@ -185,121 +185,127 @@ Planned features for future releases:
 
 ## Benchmarks
 
-Run benchmarks with:
+Run the suite on JDK 25 from the repository root.
+
 ```bash
 mvn -pl noisegen-lib test-compile exec:java
 ```
 
-The following tables record historical measurements taken on an Apple M4 Max with 128 GB of unified memory using Java 17.
+Measured on December 2, 2026 using an Apple M4 Max with 128 GiB of memory, macOS 27.0.1 and Eclipse Temurin 25.0.4. Each result reports millions of points per second on one thread over five timed iterations after three warmups. Each scalar iteration samples the full grid of 4,639,716 points in 2D, 9,938,375 in 3D, or 9,834,496 in 4D. Bulk rates use the size of the output array.
 
 ### Core Noise Types
 
-| 2D Noise Type | M points/s | 3D Noise Type | M points/s |
-|---------------|------------|---------------|------------|
-| Value | 1110.56 | Value | 153.87 |
-| ValueCubic | 254.71 | ValueCubic | 15.28 |
-| Perlin | 369.91 | Perlin | 61.85 |
-| OpenSimplex2 | 285.83 | OpenSimplex2 | 74.41 |
-| OpenSimplex2S | 225.19 | OpenSimplex2S | 61.46 |
-| Cellular | 119.86 | Cellular | 17.89 |
+| Noise type | 2D M points/s | 3D M points/s |
+| --- | --- | --- |
+| Value | 430.35 | 234.76 |
+| ValueCubic | 101.33 | 14.67 |
+| Perlin | 322.23 | 97.72 |
+| OpenSimplex2 | 132.16 | 69.46 |
+| OpenSimplex2S | 94.90 | 48.49 |
+| Cellular | 73.94 | 27.06 |
 
-**4D Simplex [EXT]:** 63.59 M points/s
+**4D Simplex [EXT]** measured 52.32 M points/s.
 
 ### Fractal Noise (3D, 4 octaves)
 
-| Fractal Type | M points/s |
-|--------------|------------|
-| FBm | 14.40 |
-| Ridged | 13.82 |
-| PingPong | 13.61 |
-| Billow [EXT] | 13.50 |
-| HybridMulti [EXT] | 14.48 |
+| Fractal type | M points/s |
+| --- | --- |
+| FBm | 12.11 |
+| Ridged | 11.75 |
+| PingPong | 11.44 |
+| Billow [EXT] | 11.74 |
+| HybridMulti [EXT] | 12.15 |
 
 ### Spatial Utilities [EXT]
 
 | Utility | M points/s |
-|---------|------------|
-| ChunkedNoise | 195.82 |
-| DoublePrecision | 230.93 |
-| TiledNoise | 67.75 |
-| LODNoise | 101.64 |
+| --- | --- |
+| ChunkedNoise | 132.80 |
+| DoublePrecision | 133.63 |
+| TiledNoise | 24.86 |
+| LODNoise | 21.78 |
 
 ### Advanced Algorithms [EXT]
 
 | Algorithm | M points/s |
-|-----------|------------|
-| WaveletNoise 2D | 135.65 |
-| SparseConvolution | 7.54 |
-| HierarchicalNoise | 48.73 |
-| Curl3D | 6.41 |
-| CurlFBm3D (4 oct) | 1.99 |
+| --- | --- |
+| WaveletNoise 2D | 79.40 |
+| SparseConvolution | 3.21 |
+| HierarchicalNoise | 19.94 |
+| Curl3D | 6.57 |
+| CurlFBm3D (4 oct) | 1.46 |
 
 ### Noise Derivatives [EXT]
 
-| Derivative Type | M points/s |
-|-----------------|------------|
-| Analytical 2D | 225.01 |
-| Numerical 2D | 57.92 |
-| Analytical 3D | 61.77 |
-| Numerical 3D | 11.50 |
+| Derivative type | M points/s |
+| --- | --- |
+| Analytical 2D | 89.42 |
+| Numerical 2D | 26.39 |
+| Numerical 3D | 10.55 |
 
 ### Domain Warp
 
-| Warp Type | M points/s |
-|-----------|------------|
-| OpenSimplex2 2D | 263.44 |
-| OpenSimplex2 3D | 53.72 |
-| Progressive 2D (4 oct) | 31.91 |
+| Warp type | M points/s |
+| --- | --- |
+| OpenSimplex2 2D | 108.30 |
+| OpenSimplex2 3D | 41.87 |
+| Progressive 2D (4 octaves) | 13.41 |
 
 ### Node Graph System [EXT]
 
 #### Source Nodes
 
-| 2D Node Type | M points/s | 3D Node Type | M points/s |
-|--------------|------------|--------------|------------|
-| Simplex | 410.51 | Simplex | 93.75 |
-| Perlin | 589.13 | Perlin | 92.50 |
-| Value | 506.70 | Cellular | 20.11 |
-| ValueCubic | 224.05 | | |
-| Cellular | 116.71 | | |
-| Constant | 1123.66 | | |
+| Node type | 2D M points/s | 3D M points/s |
+| --- | --- | --- |
+| Simplex | 148.97 | 72.99 |
+| Perlin | 245.56 | 107.90 |
+| Value | 230.47 | — |
+| ValueCubic | 107.04 | — |
+| Cellular | 68.63 | 27.16 |
+| Constant | 629.97 | — |
 
 #### Fractal Nodes (3D, 4 octaves)
 
-| Fractal Type | M points/s |
-|--------------|------------|
-| FBm | 20.08 |
-| Ridged | 18.39 |
-| Billow | 18.26 |
-| HybridMulti | 18.23 |
+| Fractal type | M points/s |
+| --- | --- |
+| FBm (4 oct) | 11.25 |
+| Ridged (4 oct) | 10.81 |
+| Billow (4 oct) | 10.90 |
+| HybridMulti (4 oct) | 11.10 |
 
 #### Combiner & Modifier Nodes (2D)
 
 | Operation | M points/s |
-|-----------|------------|
-| Add (2 nodes) | 218.57 |
-| Multiply (2 nodes) | 215.29 |
-| Min/Max (2 nodes) | ~205 |
-| Blend (3 nodes) | 147.41 |
-| Scale/Clamp/Abs/Invert | ~340 |
+| --- | --- |
+| Add (2 nodes) | 87.16 |
+| Multiply (2 nodes) | 86.72 |
+| Min (2 nodes) | 83.14 |
+| Max (2 nodes) | 82.27 |
+| Blend (3 nodes) | 58.35 |
+| Scale (domain) | 128.24 |
+| Multiply (constant) | 118.64 |
+| Add (constant) | 118.39 |
+| Clamp | 134.10 |
+| Abs | 138.42 |
+| Invert | 140.35 |
 
 #### Complex Configurations
 
 | Configuration | M points/s |
-|---------------|------------|
-| Simple Terrain (FBm + Ridged) | 44.61 |
-| Domain Warped FBm | 36.18 |
-| Multi-Layer Terrain (4 layers) | 13.35 |
-| Cave System (3D cellular + ridged) | 6.23 |
+| --- | --- |
+| Simple Terrain | 16.49 |
+| Domain Warped FBm | 14.75 |
+| Multi-Layer Terrain | 4.60 |
+| Cave System (3D) | 5.81 |
 
 #### BulkEvaluator
 
 | Method | M points/s |
-|--------|------------|
-| fill2D (double[][]) | 39.16 |
-| fill2DFlat (double[]) | 39.21 |
-| fill2DFloat (float[][]) | 37.83 |
-| fill3D (double[][][]) | 18.64 |
+| --- | --- |
+| fill2D (double[][]) | 28.60 |
+| fill2DFlat (double[]) | 29.02 |
+| fill2DFloat (float[][]) | 28.62 |
+| fill3D (double[][][]) | 10.38 |
 
 ## Features
 
@@ -411,6 +417,8 @@ mvn -pl noisegen-lib package
 ### Compatibility and seeded worlds
 
 The 1.3 development version changes terrain produced by chunked, tiled, wavelet, sparse convolution, LOD, and graph warp samplers. Keep the generator version with persisted seeds. The core ports preserve upstream's API conventions and approximate its float results. World coordinates and octave scales use double precision, so bitwise equivalence to upstream is not guaranteed.
+
+Cellular noise, 3D OpenSimplex2 and simplex domain warp can produce different seeded samples where earlier versions rounded a lattice coordinate to the wrong cell, including odd integers above 2⁵².
 
 The upstream domain-warp fractal ordinals are 4 and 5 again. Applications that persisted 1.2.x enum ordinals should migrate them by name before upgrading (4–7 were Billow, HybridMulti, DomainWarpProgressive and DomainWarpIndependent). The JPMS module name is `fastnoiselitenouveau`.
 

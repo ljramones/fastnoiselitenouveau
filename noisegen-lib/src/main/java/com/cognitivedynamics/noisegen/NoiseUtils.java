@@ -76,16 +76,24 @@ public final class NoiseUtils {
 
     /** Floor a finite coordinate to a signed 64-bit cell index. */
     public static long floorCell(double coordinate) {
+        checkCellRange(coordinate);
+        return (long) Math.floor(coordinate);
+    }
+
+    private static void checkCellRange(double coordinate) {
         if (!(coordinate >= -0x1p63 && coordinate < 0x1p63)) {
             throw new IllegalArgumentException("Cell coordinate outside the signed 64-bit range: " + coordinate);
         }
-        return (long) Math.floor(coordinate);
     }
 
     /** Nearest lattice point, with half-way ties rounded away from zero as in FastRound. */
     public static long roundLattice(double coordinate) {
-        double rounded = coordinate < 0 ? Math.ceil(coordinate - 0.5) : Math.floor(coordinate + 0.5);
-        return floorCell(rounded);
+        checkCellRange(coordinate);
+        long whole = (long) coordinate;
+        double fraction = coordinate - whole;
+        if (fraction >= 0.5) return whole + 1;
+        if (fraction <= -0.5) return whole - 1;
+        return whole;
     }
 
     public static int FastRound(float f) {

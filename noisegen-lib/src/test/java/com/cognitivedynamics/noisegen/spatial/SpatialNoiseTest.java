@@ -145,6 +145,38 @@ class SpatialNoiseTest {
     class LODNoiseTests {
 
         @Test
+        void largeCollapsedAndReversedRangesHaveDistinctSampleableEndpoints() {
+            float near = 1e9f;
+            for (float far : new float[]{near, near - 1000}) {
+                LODNoise lod = LODNoise.builder(baseNoise).maxOctaves(8).minOctaves(2)
+                        .distanceRange(near, far).build();
+                assertEquals(Math.nextUp(near), lod.getFarDistance());
+                assertEquals(8, lod.calculateOctaves(near));
+                assertEquals(2, lod.calculateOctaves(lod.getFarDistance()));
+                assertEquals(baseNoise.getNoiseWithOctaves(8, 21, 33), lod.getNoise(21, 33, near));
+                assertEquals(baseNoise.getNoiseWithOctaves(2, 21, 33), lod.getNoise(21, 33, lod.getFarDistance()));
+            }
+        }
+
+        @Test
+        void distanceInterpolationHandlesSpansWiderThanFloatMax() {
+            LODNoise lod = new LODNoise(baseNoise, 8, 2, -Float.MAX_VALUE, Float.MAX_VALUE);
+            assertEquals(8, lod.calculateOctaves(-Float.MAX_VALUE));
+            assertEquals(5, lod.calculateOctaves(0));
+            assertEquals(2, lod.calculateOctaves(Float.MAX_VALUE));
+            assertEquals(baseNoise.getNoiseWithOctaves(5, 21, 33, 12), lod.getNoise(21, 33, 12, 0));
+        }
+
+        @Test
+        void invalidLodDistancesAreRejectedAtTheirSource() {
+            assertThrows(IllegalArgumentException.class, () -> new LODNoise(baseNoise, 8, 1, Float.MAX_VALUE, Float.MAX_VALUE));
+            assertThrows(IllegalArgumentException.class, () -> new LODNoise(baseNoise, 8, 1, 0, Float.NaN));
+            LODNoise lod = new LODNoise(baseNoise, 8);
+            assertThrows(IllegalArgumentException.class, () -> lod.calculateOctaves(Float.NaN));
+            assertThrows(IllegalArgumentException.class, () -> lod.calculateOctavesByScale(Float.NaN));
+        }
+
+        @Test
         void lodUsesTheRequestedOctavesWithoutChangingTheBaseField() {
             LODNoise lod = new LODNoise(baseNoise, 8);
             FastNoiseLite reference = new FastNoiseLite(baseNoise.GetSeed());
