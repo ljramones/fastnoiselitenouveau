@@ -33,7 +33,7 @@ public final class NoiseGradients {
         // Utility class, no instantiation
     }
 
-    public static final float[] Gradients2D = {
+    private static final float[] Gradients2D = {
             0.130526192220052f,  0.99144486137381f,   0.38268343236509f,   0.923879532511287f,  0.608761429008721f,  0.793353340291235f,  0.793353340291235f,  0.608761429008721f,
             0.923879532511287f,  0.38268343236509f,   0.99144486137381f,   0.130526192220051f,  0.99144486137381f,  -0.130526192220051f,  0.923879532511287f, -0.38268343236509f,
             0.793353340291235f, -0.60876142900872f,   0.608761429008721f, -0.793353340291235f,  0.38268343236509f,  -0.923879532511287f,  0.130526192220052f, -0.99144486137381f,
@@ -68,7 +68,7 @@ public final class NoiseGradients {
             -0.38268343236509f,  -0.923879532511287f, -0.923879532511287f, -0.38268343236509f,  -0.923879532511287f,  0.38268343236509f,  -0.38268343236509f,   0.923879532511287f,
     };
 
-    public static final float[] RandVecs2D = {
+    private static final float[] RandVecs2D = {
             -0.2700222198f, -0.9628540911f, 0.3863092627f, -0.9223693152f, 0.04444859006f, -0.999011673f, -0.5992523158f, -0.8005602176f, -0.7819280288f, 0.6233687174f, 0.9464672271f, 0.3227999196f, -0.6514146797f, -0.7587218957f, 0.9378472289f, 0.347048376f,
             -0.8497875957f, -0.5271252623f, -0.879042592f, 0.4767432447f, -0.892300288f, -0.4514423508f, -0.379844434f, -0.9250503802f, -0.9951650832f, 0.0982163789f, 0.7724397808f, -0.6350880136f, 0.7573283322f, -0.6530343002f, -0.9928004525f, -0.119780055f,
             -0.0532665713f, 0.9985803285f, 0.9754253726f, -0.2203300762f, -0.7665018163f, 0.6422421394f, 0.991636706f, 0.1290606184f, -0.994696838f, 0.1028503788f, -0.5379205513f, -0.84299554f, 0.5022815471f, -0.8647041387f, 0.4559821461f, -0.8899889226f,
@@ -103,7 +103,7 @@ public final class NoiseGradients {
             0.01426758847f, -0.9998982128f, -0.6734383991f, 0.7392433447f, 0.639412098f, -0.7688642071f, 0.9211571421f, 0.3891908523f, -0.146637214f, -0.9891903394f, -0.782318098f, 0.6228791163f, -0.5039610839f, -0.8637263605f, -0.7743120191f, -0.6328039957f,
     };
 
-    public static final float[] Gradients3D = {
+    private static final float[] Gradients3D = {
             0, 1, 1, 0,  0,-1, 1, 0,  0, 1,-1, 0,  0,-1,-1, 0,
             1, 0, 1, 0, -1, 0, 1, 0,  1, 0,-1, 0, -1, 0,-1, 0,
             1, 1, 0, 0, -1, 1, 0, 0,  1,-1, 0, 0, -1,-1, 0, 0,
@@ -122,7 +122,7 @@ public final class NoiseGradients {
             1, 1, 0, 0,  0,-1, 1, 0, -1, 1, 0, 0,  0,-1,-1, 0
     };
 
-    public static final float[] RandVecs3D = {
+    private static final float[] RandVecs3D = {
             -0.7292736885f, -0.6618439697f, 0.1735581948f, 0, 0.790292081f, -0.5480887466f, -0.2739291014f, 0, 0.7217578935f, 0.6226212466f, -0.3023380997f, 0, 0.565683137f, -0.8208298145f, -0.0790000257f, 0, 0.760049034f, -0.5555979497f, -0.3370999617f, 0, 0.3713945616f, 0.5011264475f, 0.7816254623f, 0, -0.1277062463f, -0.4254438999f, -0.8959289049f, 0, -0.2881560924f, -0.5815838982f, 0.7607405838f, 0,
             0.5849561111f, -0.662820239f, -0.4674352136f, 0, 0.3307171178f, 0.0391653737f, 0.94291689f, 0, 0.8712121778f, -0.4113374369f, -0.2679381538f, 0, 0.580981015f, 0.7021915846f, 0.4115677815f, 0, 0.503756873f, 0.6330056931f, -0.5878203852f, 0, 0.4493712205f, 0.601390195f, 0.6606022552f, 0, -0.6878403724f, 0.09018890807f, -0.7202371714f, 0, -0.5958956522f, -0.6469350577f, 0.475797649f, 0,
             -0.5127052122f, 0.1946921978f, -0.8361987284f, 0, -0.9911507142f, -0.05410276466f, -0.1212153153f, 0, -0.2149721042f, 0.9720882117f, -0.09397607749f, 0, -0.7518650936f, -0.5428057603f, 0.3742469607f, 0, 0.5237068895f, 0.8516377189f, -0.02107817834f, 0, 0.6333504779f, 0.1926167129f, -0.7495104896f, 0, -0.06788241606f, 0.3998305789f, 0.9140719259f, 0, -0.5538628599f, -0.4729896695f, -0.6852128902f, 0,
@@ -162,7 +162,7 @@ public final class NoiseGradients {
      * 32 gradients pointing to vertices of a 4D hypercube with one zero component.
      * Each gradient has 4 components (x, y, z, w).
      */
-    public static final float[] Gradients4D = {
+    private static final float[] Gradients4D = {
             // Format: x, y, z, w (32 gradients * 4 = 128 floats)
             0, 1, 1, 1,    0, 1, 1, -1,    0, 1, -1, 1,    0, 1, -1, -1,
             0, -1, 1, 1,   0, -1, 1, -1,   0, -1, -1, 1,   0, -1, -1, -1,
@@ -174,4 +174,24 @@ public final class NoiseGradients {
             -1, 1, 1, 0,   -1, 1, -1, 0,   -1, -1, 1, 0,   -1, -1, -1, 0
     };
 
+    /** Read one component from the immutable Gradients2D table. */
+    public static float gradient2D(int index) {
+        return Gradients2D[index];
+    }
+    /** Read one component from the immutable Gradients3D table. */
+    public static float gradient3D(int index) {
+        return Gradients3D[index];
+    }
+    /** Read one component from the immutable Gradients4D table. */
+    public static float gradient4D(int index) {
+        return Gradients4D[index];
+    }
+    /** Read one component from the immutable RandVecs2D table. */
+    public static float randomVector2D(int index) {
+        return RandVecs2D[index];
+    }
+    /** Read one component from the immutable RandVecs3D table. */
+    public static float randomVector3D(int index) {
+        return RandVecs3D[index];
+    }
 }

@@ -214,7 +214,7 @@ node.transform(transformer)  // Apply NoiseTransform
 import com.cognitivedynamics.noisegen.transforms.*;
 
 node.transform(new RangeTransform(-1, 1, 0, 100))    // Remap range
-node.transform(new PowerTransform(2.0))              // Power curve
+node.transform(new PowerTransform(2.0f))              // Power curve
 node.transform(new RidgeTransform())                 // Ridge pattern
 node.transform(new TerraceTransform(8))              // Stepped terraces
 node.transform(new ClampTransform(-0.5f, 0.5f))      // Clamp
@@ -223,7 +223,7 @@ node.transform(new InvertTransform())                // Invert
 // Chain multiple transforms
 node.transform(new ChainedTransform(
     new RidgeTransform(),
-    new PowerTransform(2.0),
+    new PowerTransform(2.0f),
     new RangeTransform(0, 1, 0, 255)
 ))
 ```
@@ -470,3 +470,5 @@ double[][] heightmap = bulk.fill2DRange(terrain, 512, 512,
 - `BulkEvaluator` instances are thread-safe
 - Same graph can be evaluated from multiple threads simultaneously
 - No synchronization needed for read-only operations
+
+Branches use the evaluation seed by default. Use `graph.simplex().withSeedOffset(100)` for a repeatable independently seeded branch. Warp displacement uses a different seed on each axis.

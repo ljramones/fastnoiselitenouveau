@@ -27,8 +27,6 @@ public class QuantizeTransform implements NoiseTransform {
     private final boolean dithering;
     private final float ditherAmount;
 
-    // Simple pseudo-random for dithering
-    private int ditherState = 0;
 
     /**
      * Create a quantize transform with uniform steps.
@@ -83,17 +81,23 @@ public class QuantizeTransform implements NoiseTransform {
             throw new IllegalArgumentException("Steps array must have at least 2 values");
         }
         this.steps = steps.clone();
+        for (int i = 0; i < this.steps.length; i++) {
+            if (!Float.isFinite(this.steps[i]) || (i > 0 && this.steps[i] <= this.steps[i - 1])) {
+                throw new IllegalArgumentException("Steps must be finite and strictly increasing");
+            }
+        }
         this.dithering = dithering;
         this.ditherAmount = ditherAmount;
     }
 
     @Override
     public float apply(float value) {
-        return dithering ? quantizeWithDither(value, nextDither()) : findNearestStep(value);
+        return applyAt(value, 0, value, 0, 0, 0);
     }
 
     @Override
     public float applyAt(float value, int seed, double x, double y, double z, double w) {
+        if (Float.isNaN(value)) return Float.NaN;
         if (!dithering) return findNearestStep(value);
         long hash = seed;
         hash = Long.rotateLeft(hash, 17) * 31 + Double.doubleToLongBits(x);
@@ -157,15 +161,6 @@ public class QuantizeTransform implements NoiseTransform {
     }
 
     /**
-     * Simple pseudo-random dither value in range [-0.5, 0.5].
-     */
-    private float nextDither() {
-        // Simple LCG for deterministic but varied dithering
-        ditherState = ditherState * 1103515245 + 12345;
-        return ((ditherState >> 16) & 0xFFFF) / 65535f - 0.5f;
-    }
-
-    /**
      * Get the number of quantization levels.
      */
     public int getLevels() {
@@ -215,6 +210,7 @@ public class QuantizeTransform implements NoiseTransform {
      * @return QuantizeTransform with exponential steps
      */
     public static QuantizeTransform exponential(int levels, float exponent) {
+        if (!(exponent > 0 && Float.isFinite(exponent))) throw new IllegalArgumentException("Exponent must be finite and positive");
         float[] steps = new float[levels];
         for (int i = 0; i < levels; i++) {
             float t = (float) i / (levels - 1);

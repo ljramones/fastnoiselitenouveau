@@ -84,7 +84,8 @@ public final class NoiseUtils {
 
     /** Nearest lattice point, with half-way ties rounded away from zero as in FastRound. */
     public static long roundLattice(double coordinate) {
-        return coordinate < 0 ? (long) Math.ceil(coordinate - 0.5) : (long) Math.floor(coordinate + 0.5);
+        double rounded = coordinate < 0 ? Math.ceil(coordinate - 0.5) : Math.floor(coordinate + 0.5);
+        return floorCell(rounded);
     }
 
     public static int FastRound(float f) {
@@ -159,8 +160,8 @@ public final class NoiseUtils {
         hash ^= hash >> 15;
         hash &= 127 << 1;
 
-        float xg = Gradients2D[hash];
-        float yg = Gradients2D[hash | 1];
+        float xg = gradient2D(hash);
+        float yg = gradient2D(hash | 1);
 
         return xd * xg + yd * yg;
     }
@@ -170,9 +171,9 @@ public final class NoiseUtils {
         hash ^= hash >> 15;
         hash &= 63 << 2;
 
-        float xg = Gradients3D[hash];
-        float yg = Gradients3D[hash | 1];
-        float zg = Gradients3D[hash | 2];
+        float xg = gradient3D(hash);
+        float yg = gradient3D(hash | 1);
+        float zg = gradient3D(hash | 2);
 
         return xd * xg + yd * yg + zd * zg;
     }

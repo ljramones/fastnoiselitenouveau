@@ -35,4 +35,14 @@ public class Vector2 {
         this.x = x;
         this.y = y;
     }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Vector2 v && Float.compare(x, v.x) == 0 && Float.compare(y, v.y) == 0;
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * Float.hashCode(x) + Float.hashCode(y);
+    }
 }

@@ -1,9 +1,8 @@
 package com.cognitivedynamics.noisegen.samples.nebula;
 
 import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.image.PixelWriter;
-import javafx.scene.image.WritableImage;
+import com.cognitivedynamics.noisegen.samples.FramePixels;
+import java.util.concurrent.CancellationException;
 import javafx.scene.paint.Color;
 
 /**
@@ -38,25 +37,25 @@ public class NebulaRenderer {
      */
     public void render(Canvas canvas, double startX, double startY,
                        double scale, double time, ColorMode mode) {
-        int width = (int) canvas.getWidth();
-        int height = (int) canvas.getHeight();
+        renderPixels((int) canvas.getWidth(), (int) canvas.getHeight(), startX, startY, scale, time, mode).display(canvas);
+    }
 
-        WritableImage image = new WritableImage(width, height);
-        PixelWriter writer = image.getPixelWriter();
-
+    FramePixels renderPixels(int width, int height, double startX, double startY,
+                       double scale, double time, ColorMode mode) {
+        FramePixels frame = new FramePixels(width, height);
         for (int py = 0; py < height; py++) {
+            if (Thread.currentThread().isInterrupted()) throw new CancellationException();
             double worldY = startY + py * scale;
             for (int px = 0; px < width; px++) {
                 double worldX = startX + px * scale;
 
                 NebulaGenerator.NebulaData data = nebula.sample(worldX, worldY, time);
                 Color color = mode.toColor(data);
-                writer.setColor(px, py, color);
+                frame.set(px, py, color);
             }
         }
 
-        GraphicsContext gc = canvas.getGraphicsContext2D();
-        gc.drawImage(image, 0, 0);
+        return frame;
     }
 
     /**

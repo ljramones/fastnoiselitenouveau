@@ -67,38 +67,22 @@ public class TerraceTransform implements NoiseTransform {
 
     @Override
     public float apply(float value) {
-        // Normalize to [0, 1] range
-        float normalized = (value + 1f) * 0.5f;
-
-        // Calculate step
-        float scaled = normalized * (levels - 1);
+        if (Float.isNaN(value)) return Float.NaN;
+        float scaled = (Math.clamp(value, -1f, 1f) + 1) * 0.5f * (levels - 1);
         int lower = (int) Math.floor(scaled);
-        int upper = Math.min(lower + 1, levels - 1);
         float fraction = scaled - lower;
-
-        // Apply smoothness (smoothstep interpolation)
-        float blendedFraction;
-        if (smoothness > 0f) {
-            // Smoothstep for gradual transitions
-            float t = fraction * fraction * (3f - 2f * fraction);
-            blendedFraction = smoothness * t + (1f - smoothness) * (fraction < 0.5f ? 0f : 1f);
+        float t;
+        if (smoothness == 0) {
+            t = fraction < 0.5f ? 0 : 1;
         } else {
-            // Sharp steps
-            blendedFraction = fraction < 0.5f ? 0f : 1f;
+            t = Math.clamp((fraction - 0.5f) / smoothness + 0.5f, 0f, 1f);
+            t = t * t * (3 - 2 * t);
         }
-
-        float stepped;
         if (inverted) {
-            // Create peaks at step boundaries
-            float peakFraction = 1f - Math.abs(fraction - 0.5f) * 2f;
-            stepped = (lower + peakFraction) / (levels - 1);
-        } else {
-            // Standard terracing (plateaus)
-            stepped = (lower + blendedFraction) / (levels - 1);
+            // Mirror each terrace's deviation from the linear ramp; endpoints still meet.
+            t = 2 * fraction - t;
         }
-
-        // Return to [-1, 1] range
-        return stepped * 2f - 1f;
+        return Math.clamp((lower + t) * 2 / (levels - 1) - 1, -1f, 1f);
     }
 
     /**

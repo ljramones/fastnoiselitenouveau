@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.cognitivedynamics</groupId>
         <artifactId>fastnoiselitenouveau-parent</artifactId>
-        <version>1.2.1</version>
+        <version>1.3.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>fastnoiselitenouveau</artifactId>
@@ -15,10 +15,6 @@
 
     <name>FastNoiseLite Nouveau</name>
     <description>A modular Java refactoring of FastNoiseLite with extensions for procedural content generation</description>
-
-    <properties>
-        <maven.compiler.release>25</maven.compiler.release>
-    </properties>
 
     <dependencies>
         <!-- JUnit 5 for testing -->
@@ -93,8 +89,8 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-javadoc-plugin</artifactId>
                 <configuration>
-                    <doclint>none</doclint>
-                    <failOnWarnings>false</failOnWarnings>
+                    <doclint>all,-missing</doclint>
+                    <failOnWarnings>true</failOnWarnings>
                 </configuration>
                 <executions>
                     <execution>

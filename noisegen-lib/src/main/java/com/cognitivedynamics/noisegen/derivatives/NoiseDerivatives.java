@@ -282,15 +282,12 @@ public class NoiseDerivatives {
         float tLen = (float) Math.sqrt(tx * tx + ty * ty + tz * tz);
         float[] tangent = { tx / tLen, ty / tLen, tz / tLen };
 
-        // Bitangent is (0, 1, dz/dy) normalized
-        float bx = 0f;
-        float by = 1f;
-        float bz = result.dy * heightScale;
-        float bLen = (float) Math.sqrt(bx * bx + by * by + bz * bz);
-        float[] bitangent = { bx / bLen, by / bLen, bz / bLen };
-
-        // Normal
-        float[] normal = computeNormal2D(x, y, heightScale);
+        float nx = -tz, ny = -result.dy * heightScale;
+        float len = (float) Math.sqrt(nx * nx + ny * ny + 1);
+        float[] normal = { nx / len, ny / len, 1 / len };
+        // N and T are perpendicular unit vectors, so N cross T completes a right-handed basis.
+        float[] bitangent = { normal[1] * tangent[2],
+                normal[2] * tangent[0] - normal[0] * tangent[2], -normal[1] * tangent[0] };
 
         return new float[][] { tangent, bitangent, normal };
     }

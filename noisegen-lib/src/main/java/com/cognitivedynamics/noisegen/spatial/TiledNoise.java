@@ -76,6 +76,10 @@ public class TiledNoise {
      * @param tileDepth Depth of the tile (Z), use 0 for 2D-only
      */
     public TiledNoise(FastNoiseLite noise, float tileWidth, float tileHeight, float tileDepth) {
+        if (!(tileWidth > 0 && Float.isFinite(tileWidth) && tileHeight > 0 && Float.isFinite(tileHeight)
+                && tileDepth >= 0 && Float.isFinite(tileDepth))) {
+            throw new IllegalArgumentException("Tile widths must be positive and finite, and depth finite and nonnegative");
+        }
         this.noise = noise;
         this.tileWidth = tileWidth;
         this.tileHeight = tileHeight;
@@ -98,14 +102,18 @@ public class TiledNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(float x, float y) {
+        return getNoise((double) x, y);
+    }
+
+    /** Sample a periodic field with double-precision world coordinates. */
+    public float getNoise(double x, double y) {
         return getNoise(x, y, 0f, 0f);
     }
 
     /**
      * Get seamlessly tileable 3D noise.
      *
-     * <p>Note: This requires 6D sampling, which is approximated using
-     * multiple 4D samples. More expensive than 2D tiling.
+     * <p>Note: All three periodic coordinates jointly determine a point on a torus in 4D.
      *
      * @param x X coordinate (0 to tileWidth tiles seamlessly)
      * @param y Y coordinate (0 to tileHeight tiles seamlessly)
@@ -113,34 +121,24 @@ public class TiledNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(float x, float y, float z) {
+        return getNoise((double) x, y, z);
+    }
+
+    /** Sample a periodic field with double-precision world coordinates. */
+    public float getNoise(double x, double y, double z) {
         if (tileDepth <= 0) {
             // Fall back to 2D tiling with Z as non-tiled dimension
-            return getNoise2DWithZ(x, y, z);
+            return getNoise(x, y, z, 0);
         }
 
-        // For true 3D tiling, we need to sample a 6D hypertorus
-        // Approximation: combine two 4D samples
-        float angleX = (x / tileWidth) * TWO_PI;
-        float angleY = (y / tileHeight) * TWO_PI;
-        float angleZ = (z / tileDepth) * TWO_PI;
-
-        // First 4D sample (X-Y torus)
-        float nx1 = radiusX * (float) Math.cos(angleX);
-        float ny1 = radiusX * (float) Math.sin(angleX);
-        float nz1 = radiusY * (float) Math.cos(angleY);
-        float nw1 = radiusY * (float) Math.sin(angleY);
-
-        // Second 4D sample (Y-Z torus, offset to avoid correlation)
-        float nx2 = radiusY * (float) Math.cos(angleY) + 1000f;
-        float ny2 = radiusY * (float) Math.sin(angleY);
-        float nz2 = radiusZ * (float) Math.cos(angleZ);
-        float nw2 = radiusZ * (float) Math.sin(angleZ);
-
-        // Blend the two samples
-        float sample1 = noise.GetNoise(nx1, ny1, nz1, nw1);
-        float sample2 = noise.GetNoise(nx2, ny2, nz2, nw2);
-
-        return (sample1 + sample2) * 0.5f;
+        // Circle around the XY torus in its two independent radial directions.
+        double ax = angle(x, tileWidth);
+        double ay = angle(y, tileHeight);
+        double az = angle(z, tileDepth);
+        double rx = radiusX + radiusZ * (1 + Math.cos(az));
+        double ry = radiusY + radiusZ * (1 + Math.sin(az));
+        return noise.getNoiseWithSeed(noise.GetSeed(), rx * Math.cos(ax), rx * Math.sin(ax),
+                ry * Math.cos(ay), ry * Math.sin(ay));
     }
 
     /**
@@ -156,18 +154,27 @@ public class TiledNoise {
         return getNoise(x, y, z, 0f);
     }
 
+    private static double angle(double coordinate, double period) {
+        return (coordinate % period) * (2 * Math.PI / period);
+    }
+
     /** Sample a tileable XY plane at the supplied depth and time offsets. */
     public float getNoise(float x, float y, float z, float w) {
-        float angleX = (x / tileWidth) * TWO_PI;
-        float angleY = (y / tileHeight) * TWO_PI;
+        return getNoise((double) x, y, z, w);
+    }
+
+    /** Sample a periodic XY plane with double-precision depth and time offsets. */
+    public float getNoise(double x, double y, double z, double w) {
+        double angleX = angle(x, tileWidth);
+        double angleY = angle(y, tileHeight);
 
         // Translate the XY torus through the last two dimensions.
-        float nx = radiusX * (float) Math.cos(angleX);
-        float ny = radiusX * (float) Math.sin(angleX);
-        float nz = radiusY * (float) Math.cos(angleY) + z;
-        float nw = radiusY * (float) Math.sin(angleY) + w;
+        double nx = radiusX * Math.cos(angleX);
+        double ny = radiusX * Math.sin(angleX);
+        double nz = radiusY * Math.cos(angleY) + z;
+        double nw = radiusY * Math.sin(angleY) + w;
 
-        return noise.GetNoise(nx, ny, nz, nw);
+        return noise.getNoiseWithSeed(noise.GetSeed(), nx, ny, nz, nw);
     }
 
     /**

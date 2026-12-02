@@ -79,6 +79,9 @@ public class HierarchicalNoise {
      */
     public HierarchicalNoise(FastNoiseLite noise, int maxLevels,
                               float baseFrequency, float lacunarity, float persistence) {
+        if (!Float.isFinite(baseFrequency) || !Float.isFinite(lacunarity) || !(persistence >= 0 && persistence <= 1)) {
+            throw new IllegalArgumentException("Frequencies must be finite and persistence between 0 and 1");
+        }
         this.noise = noise;
         this.maxLevels = Math.max(1, maxLevels);
         this.baseFrequency = baseFrequency;
@@ -120,7 +123,7 @@ public class HierarchicalNoise {
         float freq = levelFrequencies[level];
 
         int seed = noise.GetSeed() + levelSeedOffsets[level];
-        return noise.getNoiseWithSeed(seed, x * freq, y * freq);
+        return noise.getNoiseAtFrequency(seed, freq, x, y);
     }
 
     /**
@@ -137,7 +140,7 @@ public class HierarchicalNoise {
         float freq = levelFrequencies[level];
 
         int seed = noise.GetSeed() + levelSeedOffsets[level];
-        return noise.getNoiseWithSeed(seed, x * freq, y * freq, z * freq);
+        return noise.getNoiseAtFrequency(seed, freq, x, y, z);
     }
 
     /**
@@ -157,7 +160,7 @@ public class HierarchicalNoise {
         for (int i = 0; i <= maxLevel; i++) {
             float freq = levelFrequencies[i];
             float amp = levelAmplitudes[i];
-            value += noise.getNoiseWithSeed(seed + levelSeedOffsets[i], x * freq, y * freq) * amp;
+            value += noise.getNoiseAtFrequency(seed + levelSeedOffsets[i], freq, x, y) * amp;
         }
 
         return value / cumulativeAmplitudes[maxLevel];
@@ -181,7 +184,7 @@ public class HierarchicalNoise {
         for (int i = 0; i <= maxLevel; i++) {
             float freq = levelFrequencies[i];
             float amp = levelAmplitudes[i];
-            value += noise.getNoiseWithSeed(seed + levelSeedOffsets[i], x * freq, y * freq, z * freq) * amp;
+            value += noise.getNoiseAtFrequency(seed + levelSeedOffsets[i], freq, x, y, z) * amp;
         }
 
         return value / cumulativeAmplitudes[maxLevel];
@@ -194,8 +197,7 @@ public class HierarchicalNoise {
         float value = 0;
         for (int i = 0; i <= maxLevel; i++) {
             float freq = levelFrequencies[i];
-            value += levelAmplitudes[i] * noise.getNoiseWithSeed(seed + levelSeedOffsets[i],
-                    x * freq, y * freq, z * freq, w * freq);
+            value += levelAmplitudes[i] * noise.getNoiseAtFrequency(seed + levelSeedOffsets[i], freq, x, y, z, w);
         }
         return value / cumulativeAmplitudes[maxLevel];
     }
@@ -242,8 +244,8 @@ public class HierarchicalNoise {
      * @return Noise value in range approximately [-1, 1]
      */
     public float sampleQuadtreeNode(float x, float y, int nodeLevel, int maxDetailLevel) {
-        int startLevel = Math.min(nodeLevel, maxLevels - 1);
-        int endLevel = Math.min(startLevel + maxDetailLevel, maxLevels - 1);
+        int startLevel = clampLevel(nodeLevel);
+        int endLevel = startLevel + Math.clamp(maxDetailLevel, 0, maxLevels - 1 - startLevel);
 
         int seed = noise.GetSeed();
         float value = 0f;
@@ -252,7 +254,7 @@ public class HierarchicalNoise {
         for (int i = startLevel; i <= endLevel; i++) {
             float freq = levelFrequencies[i];
             float amp = levelAmplitudes[i];
-            value += noise.getNoiseWithSeed(seed + levelSeedOffsets[i], x * freq, y * freq) * amp;
+            value += noise.getNoiseAtFrequency(seed + levelSeedOffsets[i], freq, x, y) * amp;
             totalAmp += amp;
         }
 
@@ -270,8 +272,8 @@ public class HierarchicalNoise {
      * @return Noise value in range approximately [-1, 1]
      */
     public float sampleOctreeNode(float x, float y, float z, int nodeLevel, int maxDetailLevel) {
-        int startLevel = Math.min(nodeLevel, maxLevels - 1);
-        int endLevel = Math.min(startLevel + maxDetailLevel, maxLevels - 1);
+        int startLevel = clampLevel(nodeLevel);
+        int endLevel = startLevel + Math.clamp(maxDetailLevel, 0, maxLevels - 1 - startLevel);
 
         int seed = noise.GetSeed();
         float value = 0f;
@@ -280,7 +282,7 @@ public class HierarchicalNoise {
         for (int i = startLevel; i <= endLevel; i++) {
             float freq = levelFrequencies[i];
             float amp = levelAmplitudes[i];
-            value += noise.getNoiseWithSeed(seed + levelSeedOffsets[i], x * freq, y * freq, z * freq) * amp;
+            value += noise.getNoiseAtFrequency(seed + levelSeedOffsets[i], freq, x, y, z) * amp;
             totalAmp += amp;
         }
 
@@ -304,7 +306,7 @@ public class HierarchicalNoise {
         float amp = levelAmplitudes[level];
 
         int seed = noise.GetSeed() + levelSeedOffsets[level];
-        return noise.getNoiseWithSeed(seed, x * freq, y * freq) * amp;
+        return noise.getNoiseAtFrequency(seed, freq, x, y) * amp;
     }
 
     /**
@@ -316,7 +318,7 @@ public class HierarchicalNoise {
         float amp = levelAmplitudes[level];
 
         int seed = noise.GetSeed() + levelSeedOffsets[level];
-        return noise.getNoiseWithSeed(seed, x * freq, y * freq, z * freq) * amp;
+        return noise.getNoiseAtFrequency(seed, freq, x, y, z) * amp;
     }
 
     /**
@@ -422,7 +424,10 @@ public class HierarchicalNoise {
         private float persistence = 0.5f;
 
         public Builder(FastNoiseLite noise) {
-            this.noise = noise;
+            if (!Float.isFinite(baseFrequency) || !Float.isFinite(lacunarity) || !(persistence >= 0 && persistence <= 1)) {
+            throw new IllegalArgumentException("Frequencies must be finite and persistence between 0 and 1");
+        }
+        this.noise = noise;
         }
 
         public Builder maxLevels(int maxLevels) {

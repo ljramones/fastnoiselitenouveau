@@ -3,17 +3,13 @@ package com.cognitivedynamics.noisegen.spatial;
 import com.cognitivedynamics.noisegen.FastNoiseLite;
 
 import static com.cognitivedynamics.noisegen.NoiseUtils.floorCell;
-import static com.cognitivedynamics.noisegen.NoiseUtils.foldCoordinate;
 
 /**
  * Chunked noise wrapper for infinite worlds without float precision issues.
  *
- * <p>Automatically divides world space into chunks, using local coordinates
- * within each chunk combined with chunk-based seed mixing. This avoids
- * float precision degradation far from the origin.
- *
- * <p>Without chunking, float precision degrades around 100,000+ units from origin.
- * With chunking, you can have coordinates in the billions with consistent quality.
+ * <p>Terrain uses one seeded field in double-precision world coordinates. Chunk
+ * indices and deterministic placement seeds let callers partition other content.
+ * Distinct chunks can share a 32-bit placement seed. Use the full indices as keys.
  *
  * <h2>Usage Example:</h2>
  * <pre>{@code
@@ -37,12 +33,6 @@ public class ChunkedNoise {
     private final FastNoiseLite noise;
     private final double chunkSize;
     private final int baseSeed;
-
-    // Prime numbers for seed mixing (different from noise primes to avoid correlation)
-    private static final int PRIME_X = 73856093;
-    private static final int PRIME_Y = 19349663;
-    private static final int PRIME_Z = 83492791;
-    private static final int PRIME_W = 39916801;
 
     /**
      * Create a chunked noise wrapper with default chunk size (1000 units).
@@ -87,17 +77,7 @@ public class ChunkedNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(double worldX, double worldY) {
-        // Calculate chunk coordinates
-        long chunkX = floorCell(worldX / chunkSize);
-        long chunkY = floorCell(worldY / chunkSize);
-
-        // Calculate local coordinates within chunk
-        float localX = (float) (worldX - (chunkX * chunkSize));
-        float localY = (float) (worldY - (chunkY * chunkSize));
-
-        // Mix seed with chunk coordinates
-        int chunkSeed = getChunkSeed(chunkX, chunkY);
-        return noise.getNoiseWithSeed(chunkSeed, localX, localY);
+        return noise.getNoiseWithSeed(baseSeed, worldX, worldY);
     }
 
     /**
@@ -109,16 +89,7 @@ public class ChunkedNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(double worldX, double worldY, double worldZ) {
-        long chunkX = floorCell(worldX / chunkSize);
-        long chunkY = floorCell(worldY / chunkSize);
-        long chunkZ = floorCell(worldZ / chunkSize);
-
-        float localX = (float) (worldX - (chunkX * chunkSize));
-        float localY = (float) (worldY - (chunkY * chunkSize));
-        float localZ = (float) (worldZ - (chunkZ * chunkSize));
-
-        int chunkSeed = getChunkSeed(chunkX, chunkY, chunkZ);
-        return noise.getNoiseWithSeed(chunkSeed, localX, localY, localZ);
+        return noise.getNoiseWithSeed(baseSeed, worldX, worldY, worldZ);
     }
 
     /**
@@ -131,18 +102,7 @@ public class ChunkedNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(double worldX, double worldY, double worldZ, double worldW) {
-        long chunkX = floorCell(worldX / chunkSize);
-        long chunkY = floorCell(worldY / chunkSize);
-        long chunkZ = floorCell(worldZ / chunkSize);
-        long chunkW = floorCell(worldW / chunkSize);
-
-        float localX = (float) (worldX - (chunkX * chunkSize));
-        float localY = (float) (worldY - (chunkY * chunkSize));
-        float localZ = (float) (worldZ - (chunkZ * chunkSize));
-        float localW = (float) (worldW - (chunkW * chunkSize));
-
-        int chunkSeed = getChunkSeed(chunkX, chunkY, chunkZ, chunkW);
-        return noise.getNoiseWithSeed(chunkSeed, localX, localY, localZ, localW);
+        return noise.getNoiseWithSeed(baseSeed, worldX, worldY, worldZ, worldW);
     }
 
     /**
@@ -181,7 +141,7 @@ public class ChunkedNoise {
     }
 
     /**
-     * Get the seed that would be used for a specific chunk.
+     * Get a placement seed for a specific chunk.
      * Useful for debugging or pre-generating chunk data.
      *
      * @param chunkX Chunk X coordinate
@@ -193,7 +153,7 @@ public class ChunkedNoise {
     }
 
     /**
-     * Get the seed that would be used for a specific 3D chunk.
+     * Get a placement seed for a specific 3D chunk.
      *
      * @param chunkX Chunk X coordinate
      * @param chunkY Chunk Y coordinate
@@ -212,7 +172,7 @@ public class ChunkedNoise {
         };
     }
 
-    /** Seed used by the 2D sampler for these signed 64-bit chunk indices. */
+    /** Placement seed for the 2D chunk at these signed 64-bit indices. */
     public int getChunkSeed(long chunkX, long chunkY) {
         return mixSeed(baseSeed, chunkX, chunkY, 0, 0);
     }
@@ -226,7 +186,7 @@ public class ChunkedNoise {
         };
     }
 
-    /** Seed used by the 3D sampler for these signed 64-bit chunk indices. */
+    /** Placement seed for the 3D chunk at these signed 64-bit indices. */
     public int getChunkSeed(long chunkX, long chunkY, long chunkZ) {
         return mixSeed(baseSeed, chunkX, chunkY, chunkZ, 0);
     }
@@ -241,7 +201,7 @@ public class ChunkedNoise {
         };
     }
 
-    /** Seed used by the 4D sampler for these signed 64-bit chunk indices. */
+    /** Placement seed for the 4D chunk at these signed 64-bit indices. */
     public int getChunkSeed(long chunkX, long chunkY, long chunkZ, long chunkW) {
         return mixSeed(baseSeed, chunkX, chunkY, chunkZ, chunkW);
     }
@@ -273,20 +233,18 @@ public class ChunkedNoise {
         return noise;
     }
 
-    /**
-     * Mix seed with chunk coordinates using prime multiplication.
-     * This ensures different chunks have uncorrelated noise patterns.
-     */
-    private static int mixSeed(int seed, long chunkX, long chunkY, long chunkZ, long chunkW) {
-        int hash = seed;
-        hash ^= foldCoordinate(chunkX) * PRIME_X;
-        hash ^= foldCoordinate(chunkY) * PRIME_Y;
-        hash ^= foldCoordinate(chunkZ) * PRIME_Z;
-        hash ^= foldCoordinate(chunkW) * PRIME_W;
-        // Additional mixing for better distribution
-        hash = ((hash >> 16) ^ hash) * 0x45d9f3b;
-        hash = ((hash >> 16) ^ hash) * 0x45d9f3b;
-        hash = (hash >> 16) ^ hash;
-        return hash;
+    private static int mixSeed(int seed, long x, long y, long z, long w) {
+        long hash = mix64(seed + 0x9e3779b97f4a7c15L);
+        hash = mix64(hash + x);
+        hash = mix64(hash + y);
+        hash = mix64(hash + z);
+        return (int) mix64(hash + w);
+    }
+
+    // SplitMix64 finalizer. Mix every coordinate before reducing to a placement seed.
+    private static long mix64(long value) {
+        value = (value ^ (value >>> 30)) * 0xbf58476d1ce4e5b9L;
+        value = (value ^ (value >>> 27)) * 0x94d049bb133111ebL;
+        return value ^ (value >>> 31);
     }
 }

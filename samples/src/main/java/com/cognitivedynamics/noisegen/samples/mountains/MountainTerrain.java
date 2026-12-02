@@ -147,11 +147,12 @@ public class MountainTerrain {
      */
     public float[][] generateHeightmapFloat(int width, int height,
                                             double startX, double startY, double step) {
-        double[][] doubles = generateHeightmap(width, height, startX, startY, step);
         float[][] floats = new float[height][width];
         for (int y = 0; y < height; y++) {
+            if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+            double worldY = startY + y * step;
             for (int x = 0; x < width; x++) {
-                floats[y][x] = (float) doubles[y][x];
+                floats[y][x] = (float) getHeight(startX + x * step, worldY);
             }
         }
         return floats;

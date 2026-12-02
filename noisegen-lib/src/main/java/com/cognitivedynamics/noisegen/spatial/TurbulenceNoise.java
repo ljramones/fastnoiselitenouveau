@@ -62,6 +62,7 @@ public class TurbulenceNoise {
      */
     public TurbulenceNoise(FastNoiseLite noise, float frequency) {
         this.noise = noise;
+        if (!Float.isFinite(frequency)) throw new IllegalArgumentException("Frequency must be finite");
         this.frequency = frequency;
     }
 
@@ -79,6 +80,7 @@ public class TurbulenceNoise {
      * @return Turbulence value in range [0, 1]
      */
     public float perlinTurbulence(float x, float y, int octaves) {
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
         float sum = 0f;
         float amp = 1f;
         float freq = frequency;
@@ -87,7 +89,7 @@ public class TurbulenceNoise {
         int seed = noise.GetSeed();
 
         for (int i = 0; i < octaves; i++) {
-            float n = Math.abs(noise.getNoiseWithSeed(seed + i * 31, x * freq, y * freq));
+            float n = Math.abs(noise.getNoiseAtFrequency(seed + i * 31, freq, x, y));
             sum += n * amp;
             maxValue += amp;
 
@@ -102,6 +104,7 @@ public class TurbulenceNoise {
      * 3D Perlin turbulence.
      */
     public float perlinTurbulence(float x, float y, float z, int octaves) {
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
         float sum = 0f;
         float amp = 1f;
         float freq = frequency;
@@ -110,7 +113,7 @@ public class TurbulenceNoise {
         int seed = noise.GetSeed();
 
         for (int i = 0; i < octaves; i++) {
-            float n = Math.abs(noise.getNoiseWithSeed(seed + i * 31, x * freq, y * freq, z * freq));
+            float n = Math.abs(noise.getNoiseAtFrequency(seed + i * 31, freq, x, y, z));
             sum += n * amp;
             maxValue += amp;
 
@@ -123,10 +126,11 @@ public class TurbulenceNoise {
 
     /** Four-dimensional turbulence for evolving volumetric fields. */
     public float perlinTurbulence(float x, float y, float z, float w, int octaves) {
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
         int seed = noise.GetSeed();
         float sum = 0, totalAmplitude = 0, amplitude = 1, freq = frequency;
         for (int i = 0; i < octaves; i++) {
-            float n = noise.getNoiseWithSeed(seed + i * 31, x * freq, y * freq, z * freq, w * freq);
+            float n = noise.getNoiseAtFrequency(seed + i * 31, freq, x, y, z, w);
             sum += Math.abs(n) * amplitude;
             totalAmplitude += amplitude;
             amplitude *= persistence;
@@ -148,9 +152,13 @@ public class TurbulenceNoise {
      * @return float[2] containing (curl_x, curl_y)
      */
     public float[] curl2D(float x, float y) {
+        return curl2D(x, y, frequency);
+    }
+
+    private float[] curl2D(float x, float y, float sampleFrequency) {
         int seed = noise.GetSeed();
-        float dndx = centralDifference(x, EPSILON, sx -> noise.getNoiseWithSeed(seed, sx, y));
-        float dndy = centralDifference(y, EPSILON, sy -> noise.getNoiseWithSeed(seed, x, sy));
+        float dndx = centralDifference(x, EPSILON, sx -> noise.getNoiseAtFrequency(seed, sampleFrequency, sx, y));
+        float dndy = centralDifference(y, EPSILON, sy -> noise.getNoiseAtFrequency(seed, sampleFrequency, x, sy));
 
         // Curl is perpendicular to gradient
         return new float[] { dndy, -dndx };
@@ -168,16 +176,20 @@ public class TurbulenceNoise {
      * @return float[3] containing (curl_x, curl_y, curl_z)
      */
     public float[] curl3D(float x, float y, float z) {
+        return curl3D(x, y, z, frequency);
+    }
+
+    private float[] curl3D(float x, float y, float z, float sampleFrequency) {
         int seedX = noise.GetSeed();
         int seedY = seedX + 1000;
         int seedZ = seedX + 2000;
 
-        float dPxDy = centralDifference(y, EPSILON, sy -> noise.getNoiseWithSeed(seedX, x, sy, z));
-        float dPxDz = centralDifference(z, EPSILON, sz -> noise.getNoiseWithSeed(seedX, x, y, sz));
-        float dPyDx = centralDifference(x, EPSILON, sx -> noise.getNoiseWithSeed(seedY, sx, y, z));
-        float dPyDz = centralDifference(z, EPSILON, sz -> noise.getNoiseWithSeed(seedY, x, y, sz));
-        float dPzDx = centralDifference(x, EPSILON, sx -> noise.getNoiseWithSeed(seedZ, sx, y, z));
-        float dPzDy = centralDifference(y, EPSILON, sy -> noise.getNoiseWithSeed(seedZ, x, sy, z));
+        float dPxDy = centralDifference(y, EPSILON, sy -> noise.getNoiseAtFrequency(seedX, sampleFrequency, x, sy, z));
+        float dPxDz = centralDifference(z, EPSILON, sz -> noise.getNoiseAtFrequency(seedX, sampleFrequency, x, y, sz));
+        float dPyDx = centralDifference(x, EPSILON, sx -> noise.getNoiseAtFrequency(seedY, sampleFrequency, sx, y, z));
+        float dPyDz = centralDifference(z, EPSILON, sz -> noise.getNoiseAtFrequency(seedY, sampleFrequency, x, y, sz));
+        float dPzDx = centralDifference(x, EPSILON, sx -> noise.getNoiseAtFrequency(seedZ, sampleFrequency, sx, y, z));
+        float dPzDy = centralDifference(y, EPSILON, sy -> noise.getNoiseAtFrequency(seedZ, sampleFrequency, x, sy, z));
 
         return new float[] {dPzDy - dPyDz, dPxDz - dPzDx, dPyDx - dPxDy};
     }
@@ -191,13 +203,14 @@ public class TurbulenceNoise {
      * @return float[2] containing summed curl vector
      */
     public float[] curlFBm2D(float x, float y, int octaves) {
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
         float curlX = 0f, curlY = 0f;
         float amp = 1f;
         float freq = frequency;
         float totalAmp = 0f;
 
         for (int i = 0; i < octaves; i++) {
-            float[] c = curl2D(x * freq, y * freq);
+            float[] c = curl2D(x, y, freq);
             curlX += c[0] * amp;
             curlY += c[1] * amp;
             totalAmp += amp;
@@ -213,13 +226,14 @@ public class TurbulenceNoise {
      * Multi-octave 3D curl noise.
      */
     public float[] curlFBm3D(float x, float y, float z, int octaves) {
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
         float curlX = 0f, curlY = 0f, curlZ = 0f;
         float amp = 1f;
         float freq = frequency;
         float totalAmp = 0f;
 
         for (int i = 0; i < octaves; i++) {
-            float[] c = curl3D(x * freq, y * freq, z * freq);
+            float[] c = curl3D(x, y, z, freq);
             curlX += c[0] * amp;
             curlY += c[1] * amp;
             curlZ += c[2] * amp;
@@ -247,8 +261,8 @@ public class TurbulenceNoise {
         int seed = noise.GetSeed();
 
         // First pass: generate warp offsets
-        float warpX = noise.getNoiseWithSeed(seed + 100, x * frequency, y * frequency) * warpAmplitude;
-        float warpY = noise.getNoiseWithSeed(seed + 200, x * frequency, y * frequency) * warpAmplitude;
+        float warpX = noise.getNoiseAtFrequency(seed + 100, frequency, x, y) * warpAmplitude;
+        float warpY = noise.getNoiseAtFrequency(seed + 200, frequency, x, y) * warpAmplitude;
 
         // Second pass: sample turbulence at warped coordinates
         return perlinTurbulence(x + warpX, y + warpY, octaves);
@@ -260,9 +274,9 @@ public class TurbulenceNoise {
     public float warpedTurbulence(float x, float y, float z, int octaves, float warpAmplitude) {
         int seed = noise.GetSeed();
 
-        float warpX = noise.getNoiseWithSeed(seed + 100, x * frequency, y * frequency, z * frequency) * warpAmplitude;
-        float warpY = noise.getNoiseWithSeed(seed + 200, x * frequency, y * frequency, z * frequency) * warpAmplitude;
-        float warpZ = noise.getNoiseWithSeed(seed + 300, x * frequency, y * frequency, z * frequency) * warpAmplitude;
+        float warpX = noise.getNoiseAtFrequency(seed + 100, frequency, x, y, z) * warpAmplitude;
+        float warpY = noise.getNoiseAtFrequency(seed + 200, frequency, x, y, z) * warpAmplitude;
+        float warpZ = noise.getNoiseAtFrequency(seed + 300, frequency, x, y, z) * warpAmplitude;
 
         return perlinTurbulence(x + warpX, y + warpY, z + warpZ, octaves);
     }
@@ -304,6 +318,7 @@ public class TurbulenceNoise {
      * Set base frequency.
      */
     public TurbulenceNoise setFrequency(float frequency) {
+        if (!Float.isFinite(frequency)) throw new IllegalArgumentException("Frequency must be finite");
         this.frequency = frequency;
         return this;
     }
@@ -312,6 +327,7 @@ public class TurbulenceNoise {
      * Set lacunarity (frequency multiplier per octave).
      */
     public TurbulenceNoise setLacunarity(float lacunarity) {
+        if (!Float.isFinite(lacunarity)) throw new IllegalArgumentException("Lacunarity must be finite");
         this.lacunarity = lacunarity;
         return this;
     }
@@ -320,6 +336,7 @@ public class TurbulenceNoise {
      * Set persistence (amplitude multiplier per octave).
      */
     public TurbulenceNoise setPersistence(float persistence) {
+        if (!(persistence >= 0 && persistence <= 1)) throw new IllegalArgumentException("Persistence must be between 0 and 1");
         this.persistence = persistence;
         return this;
     }

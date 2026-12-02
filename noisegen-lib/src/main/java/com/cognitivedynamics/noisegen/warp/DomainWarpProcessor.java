@@ -51,8 +51,8 @@ public class DomainWarpProcessor {
         float amp = config.getDomainWarpAmp() * config.getFractalBounding();
         float freq = config.getFrequency();
 
-        float xs = coord.x;
-        float ys = coord.y;
+        double xs = coord.x;
+        double ys = coord.y;
         DomainWarpType warpType = config.getDomainWarpType();
 
         switch (warpType) {
@@ -60,7 +60,7 @@ public class DomainWarpProcessor {
             case OpenSimplex2Reduced: {
                 final float SQRT3 = 1.7320508075688772935274463415059f;
                 final float F2 = 0.5f * (SQRT3 - 1);
-                float t = (xs + ys) * F2;
+                double t = (xs + ys) * F2;
                 xs += t;
                 ys += t;
             }
@@ -77,15 +77,15 @@ public class DomainWarpProcessor {
         float amp = config.getDomainWarpAmp() * config.getFractalBounding();
         float freq = config.getFrequency();
 
-        float xs = coord.x;
-        float ys = coord.y;
-        float zs = coord.z;
+        double xs = coord.x;
+        double ys = coord.y;
+        double zs = coord.z;
         TransformType3D warpTransformType3D = config.getWarpTransformType3D();
 
         switch (warpTransformType3D) {
             case ImproveXYPlanes: {
-                float xy = xs + ys;
-                float s2 = xy * -0.211324865405187f;
+                double xy = xs + ys;
+                double s2 = xy * -0.211324865405187f;
                 zs *= 0.577350269189626f;
                 xs += s2 - zs;
                 ys = ys + s2 - zs;
@@ -93,8 +93,8 @@ public class DomainWarpProcessor {
             }
             break;
             case ImproveXZPlanes: {
-                float xz = xs + zs;
-                float s2 = xz * -0.211324865405187f;
+                double xz = xs + zs;
+                double s2 = xz * -0.211324865405187f;
                 ys *= 0.577350269189626f;
                 xs += s2 - ys;
                 zs += s2 - ys;
@@ -103,7 +103,7 @@ public class DomainWarpProcessor {
             break;
             case DefaultOpenSimplex2: {
                 final float R3 = (float) (2.0 / 3.0);
-                float r = (xs + ys + zs) * R3;
+                double r = (xs + ys + zs) * R3;
                 xs = r - xs;
                 ys = r - ys;
                 zs = r - zs;
@@ -127,14 +127,14 @@ public class DomainWarpProcessor {
         float lacunarity = config.getLacunarity();
 
         for (int i = 0; i < config.getOctaves(); i++) {
-            float xs = coord.x;
-            float ys = coord.y;
+            double xs = coord.x;
+            double ys = coord.y;
             switch (warpType) {
                 case OpenSimplex2:
                 case OpenSimplex2Reduced: {
                     final float SQRT3 = 1.7320508075688772935274463415059f;
                     final float F2 = 0.5f * (SQRT3 - 1);
-                    float t = (xs + ys) * F2;
+                    double t = (xs + ys) * F2;
                     xs += t;
                     ys += t;
                 }
@@ -160,13 +160,13 @@ public class DomainWarpProcessor {
         float lacunarity = config.getLacunarity();
 
         for (int i = 0; i < config.getOctaves(); i++) {
-            float xs = coord.x;
-            float ys = coord.y;
-            float zs = coord.z;
+            double xs = coord.x;
+            double ys = coord.y;
+            double zs = coord.z;
             switch (warpTransformType3D) {
                 case ImproveXYPlanes: {
-                    float xy = xs + ys;
-                    float s2 = xy * -0.211324865405187f;
+                    double xy = xs + ys;
+                    double s2 = xy * -0.211324865405187f;
                     zs *= 0.577350269189626f;
                     xs += s2 - zs;
                     ys = ys + s2 - zs;
@@ -174,8 +174,8 @@ public class DomainWarpProcessor {
                 }
                 break;
                 case ImproveXZPlanes: {
-                    float xz = xs + zs;
-                    float s2 = xz * -0.211324865405187f;
+                    double xz = xs + zs;
+                    double s2 = xz * -0.211324865405187f;
                     ys *= 0.577350269189626f;
                     xs += s2 - ys;
                     zs += s2 - ys;
@@ -184,7 +184,7 @@ public class DomainWarpProcessor {
                 break;
                 case DefaultOpenSimplex2: {
                     final float R3 = (float) (2.0 / 3.0);
-                    float r = (xs + ys + zs) * R3;
+                    double r = (xs + ys + zs) * R3;
                     xs = r - xs;
                     ys = r - ys;
                     zs = r - zs;
@@ -205,8 +205,8 @@ public class DomainWarpProcessor {
     // ==================== Domain Warp Fractal Independent ====================
 
     public void domainWarpFractalIndependent(Vector2 coord) {
-        float xs = coord.x;
-        float ys = coord.y;
+        double xs = coord.x;
+        double ys = coord.y;
         DomainWarpType warpType = config.getDomainWarpType();
 
         switch (warpType) {
@@ -214,7 +214,7 @@ public class DomainWarpProcessor {
             case OpenSimplex2Reduced: {
                 final float SQRT3 = 1.7320508075688772935274463415059f;
                 final float F2 = 0.5f * (SQRT3 - 1);
-                float t = (xs + ys) * F2;
+                double t = (xs + ys) * F2;
                 xs += t;
                 ys += t;
             }
@@ -239,15 +239,15 @@ public class DomainWarpProcessor {
     }
 
     public void domainWarpFractalIndependent(Vector3 coord) {
-        float xs = coord.x;
-        float ys = coord.y;
-        float zs = coord.z;
+        double xs = coord.x;
+        double ys = coord.y;
+        double zs = coord.z;
         TransformType3D warpTransformType3D = config.getWarpTransformType3D();
 
         switch (warpTransformType3D) {
             case ImproveXYPlanes: {
-                float xy = xs + ys;
-                float s2 = xy * -0.211324865405187f;
+                double xy = xs + ys;
+                double s2 = xy * -0.211324865405187f;
                 zs *= 0.577350269189626f;
                 xs += s2 - zs;
                 ys = ys + s2 - zs;
@@ -255,8 +255,8 @@ public class DomainWarpProcessor {
             }
             break;
             case ImproveXZPlanes: {
-                float xz = xs + zs;
-                float s2 = xz * -0.211324865405187f;
+                double xz = xs + zs;
+                double s2 = xz * -0.211324865405187f;
                 ys *= 0.577350269189626f;
                 xs += s2 - ys;
                 zs += s2 - ys;
@@ -265,7 +265,7 @@ public class DomainWarpProcessor {
             break;
             case DefaultOpenSimplex2: {
                 final float R3 = (float) (2.0 / 3.0);
-                float r = (xs + ys + zs) * R3;
+                double r = (xs + ys + zs) * R3;
                 xs = r - xs;
                 ys = r - ys;
                 zs = r - zs;
@@ -292,7 +292,7 @@ public class DomainWarpProcessor {
 
     // ==================== Internal Methods ====================
 
-    private void doSingleDomainWarp(int seed, float amp, float freq, float x, float y, Vector2 coord) {
+    private void doSingleDomainWarp(int seed, float amp, float freq, double x, double y, Vector2 coord) {
         switch (config.getDomainWarpType()) {
             case OpenSimplex2:
                 singleDomainWarpSimplexGradient(seed, amp * 38.283687591552734375f, freq, x, y, coord, false);
@@ -306,7 +306,7 @@ public class DomainWarpProcessor {
         }
     }
 
-    private void doSingleDomainWarp(int seed, float amp, float freq, float x, float y, float z, Vector3 coord) {
+    private void doSingleDomainWarp(int seed, float amp, float freq, double x, double y, double z, Vector3 coord) {
         switch (config.getDomainWarpType()) {
             case OpenSimplex2:
                 singleDomainWarpOpenSimplex2Gradient(seed, amp * 32.69428253173828125f, freq, x, y, z, coord, false);
@@ -322,15 +322,17 @@ public class DomainWarpProcessor {
 
     // ==================== Domain Warp Basic Grid ====================
 
-    private void singleDomainWarpBasicGrid(int seed, float warpAmp, float frequency, float x, float y, Vector2 coord) {
-        float xf = x * frequency;
-        float yf = y * frequency;
+    private void singleDomainWarpBasicGrid(int seed, float warpAmp, float frequency, double x, double y, Vector2 coord) {
+        double xf = x * frequency;
+        double yf = y * frequency;
 
-        int x0 = FastFloor(xf);
-        int y0 = FastFloor(yf);
+        long cellX = floorCell(xf);
+        int x0 = (int) cellX;
+        long cellY = floorCell(yf);
+        int y0 = (int) cellY;
 
-        float xs = InterpHermite(xf - x0);
-        float ys = InterpHermite(yf - y0);
+        float xs = InterpHermite((float) (xf - cellX));
+        float ys = InterpHermite((float) (yf - cellY));
 
         x0 *= PrimeX;
         y0 *= PrimeY;
@@ -340,31 +342,34 @@ public class DomainWarpProcessor {
         int hash0 = Hash(seed, x0, y0) & (255 << 1);
         int hash1 = Hash(seed, x1, y0) & (255 << 1);
 
-        float lx0x = Lerp(RandVecs2D[hash0], RandVecs2D[hash1], xs);
-        float ly0x = Lerp(RandVecs2D[hash0 | 1], RandVecs2D[hash1 | 1], xs);
+        float lx0x = Lerp(randomVector2D(hash0), randomVector2D(hash1), xs);
+        float ly0x = Lerp(randomVector2D(hash0 | 1), randomVector2D(hash1 | 1), xs);
 
         hash0 = Hash(seed, x0, y1) & (255 << 1);
         hash1 = Hash(seed, x1, y1) & (255 << 1);
 
-        float lx1x = Lerp(RandVecs2D[hash0], RandVecs2D[hash1], xs);
-        float ly1x = Lerp(RandVecs2D[hash0 | 1], RandVecs2D[hash1 | 1], xs);
+        float lx1x = Lerp(randomVector2D(hash0), randomVector2D(hash1), xs);
+        float ly1x = Lerp(randomVector2D(hash0 | 1), randomVector2D(hash1 | 1), xs);
 
         coord.x += Lerp(lx0x, lx1x, ys) * warpAmp;
         coord.y += Lerp(ly0x, ly1x, ys) * warpAmp;
     }
 
-    private void singleDomainWarpBasicGrid(int seed, float warpAmp, float frequency, float x, float y, float z, Vector3 coord) {
-        float xf = x * frequency;
-        float yf = y * frequency;
-        float zf = z * frequency;
+    private void singleDomainWarpBasicGrid(int seed, float warpAmp, float frequency, double x, double y, double z, Vector3 coord) {
+        double xf = x * frequency;
+        double yf = y * frequency;
+        double zf = z * frequency;
 
-        int x0 = FastFloor(xf);
-        int y0 = FastFloor(yf);
-        int z0 = FastFloor(zf);
+        long cellX = floorCell(xf);
+        int x0 = (int) cellX;
+        long cellY = floorCell(yf);
+        int y0 = (int) cellY;
+        long cellZ = floorCell(zf);
+        int z0 = (int) cellZ;
 
-        float xs = InterpHermite(xf - x0);
-        float ys = InterpHermite(yf - y0);
-        float zs = InterpHermite(zf - z0);
+        float xs = InterpHermite((float) (xf - cellX));
+        float ys = InterpHermite((float) (yf - cellY));
+        float zs = InterpHermite((float) (zf - cellZ));
 
         x0 *= PrimeX;
         y0 *= PrimeY;
@@ -376,16 +381,16 @@ public class DomainWarpProcessor {
         int hash0 = Hash(seed, x0, y0, z0) & (255 << 2);
         int hash1 = Hash(seed, x1, y0, z0) & (255 << 2);
 
-        float lx0x = Lerp(RandVecs3D[hash0], RandVecs3D[hash1], xs);
-        float ly0x = Lerp(RandVecs3D[hash0 | 1], RandVecs3D[hash1 | 1], xs);
-        float lz0x = Lerp(RandVecs3D[hash0 | 2], RandVecs3D[hash1 | 2], xs);
+        float lx0x = Lerp(randomVector3D(hash0), randomVector3D(hash1), xs);
+        float ly0x = Lerp(randomVector3D(hash0 | 1), randomVector3D(hash1 | 1), xs);
+        float lz0x = Lerp(randomVector3D(hash0 | 2), randomVector3D(hash1 | 2), xs);
 
         hash0 = Hash(seed, x0, y1, z0) & (255 << 2);
         hash1 = Hash(seed, x1, y1, z0) & (255 << 2);
 
-        float lx1x = Lerp(RandVecs3D[hash0], RandVecs3D[hash1], xs);
-        float ly1x = Lerp(RandVecs3D[hash0 | 1], RandVecs3D[hash1 | 1], xs);
-        float lz1x = Lerp(RandVecs3D[hash0 | 2], RandVecs3D[hash1 | 2], xs);
+        float lx1x = Lerp(randomVector3D(hash0), randomVector3D(hash1), xs);
+        float ly1x = Lerp(randomVector3D(hash0 | 1), randomVector3D(hash1 | 1), xs);
+        float lz1x = Lerp(randomVector3D(hash0 | 2), randomVector3D(hash1 | 2), xs);
 
         float lx0y = Lerp(lx0x, lx1x, ys);
         float ly0y = Lerp(ly0x, ly1x, ys);
@@ -394,16 +399,16 @@ public class DomainWarpProcessor {
         hash0 = Hash(seed, x0, y0, z1) & (255 << 2);
         hash1 = Hash(seed, x1, y0, z1) & (255 << 2);
 
-        lx0x = Lerp(RandVecs3D[hash0], RandVecs3D[hash1], xs);
-        ly0x = Lerp(RandVecs3D[hash0 | 1], RandVecs3D[hash1 | 1], xs);
-        lz0x = Lerp(RandVecs3D[hash0 | 2], RandVecs3D[hash1 | 2], xs);
+        lx0x = Lerp(randomVector3D(hash0), randomVector3D(hash1), xs);
+        ly0x = Lerp(randomVector3D(hash0 | 1), randomVector3D(hash1 | 1), xs);
+        lz0x = Lerp(randomVector3D(hash0 | 2), randomVector3D(hash1 | 2), xs);
 
         hash0 = Hash(seed, x0, y1, z1) & (255 << 2);
         hash1 = Hash(seed, x1, y1, z1) & (255 << 2);
 
-        lx1x = Lerp(RandVecs3D[hash0], RandVecs3D[hash1], xs);
-        ly1x = Lerp(RandVecs3D[hash0 | 1], RandVecs3D[hash1 | 1], xs);
-        lz1x = Lerp(RandVecs3D[hash0 | 2], RandVecs3D[hash1 | 2], xs);
+        lx1x = Lerp(randomVector3D(hash0), randomVector3D(hash1), xs);
+        ly1x = Lerp(randomVector3D(hash0 | 1), randomVector3D(hash1 | 1), xs);
+        lz1x = Lerp(randomVector3D(hash0 | 2), randomVector3D(hash1 | 2), xs);
 
         coord.x += Lerp(lx0y, Lerp(lx0x, lx1x, ys), zs) * warpAmp;
         coord.y += Lerp(ly0y, Lerp(ly0x, ly1x, ys), zs) * warpAmp;
@@ -412,17 +417,19 @@ public class DomainWarpProcessor {
 
     // ==================== Domain Warp Simplex/OpenSimplex2 ====================
 
-    private void singleDomainWarpSimplexGradient(int seed, float warpAmp, float frequency, float x, float y, Vector2 coord, boolean outGradOnly) {
+    private void singleDomainWarpSimplexGradient(int seed, float warpAmp, float frequency, double x, double y, Vector2 coord, boolean outGradOnly) {
         final float SQRT3 = 1.7320508075688772935274463415059f;
         final float G2 = (3 - SQRT3) / 6;
 
         x *= frequency;
         y *= frequency;
 
-        int i = FastFloor(x);
-        int j = FastFloor(y);
-        float xi = x - i;
-        float yi = y - j;
+        long cellI = floorCell(x);
+        int i = (int) cellI;
+        long cellJ = floorCell(y);
+        int j = (int) cellJ;
+        float xi = (float) (x - cellI);
+        float yi = (float) (y - cellJ);
 
         float t = (xi + yi) * G2;
         float x0 = xi - t;
@@ -440,17 +447,17 @@ public class DomainWarpProcessor {
             float xo, yo;
             if (outGradOnly) {
                 int hash = Hash(seed, i, j) & (255 << 1);
-                xo = RandVecs2D[hash];
-                yo = RandVecs2D[hash | 1];
+                xo = randomVector2D(hash);
+                yo = randomVector2D(hash | 1);
             } else {
                 int hash = Hash(seed, i, j);
                 int index1 = hash & (127 << 1);
                 int index2 = (hash >> 7) & (255 << 1);
-                float xg = Gradients2D[index1];
-                float yg = Gradients2D[index1 | 1];
+                float xg = gradient2D(index1);
+                float yg = gradient2D(index1 | 1);
                 float value = x0 * xg + y0 * yg;
-                float xgo = RandVecs2D[index2];
-                float ygo = RandVecs2D[index2 | 1];
+                float xgo = randomVector2D(index2);
+                float ygo = randomVector2D(index2 | 1);
                 xo = value * xgo;
                 yo = value * ygo;
             }
@@ -466,17 +473,17 @@ public class DomainWarpProcessor {
             float xo, yo;
             if (outGradOnly) {
                 int hash = Hash(seed, i + PrimeX, j + PrimeY) & (255 << 1);
-                xo = RandVecs2D[hash];
-                yo = RandVecs2D[hash | 1];
+                xo = randomVector2D(hash);
+                yo = randomVector2D(hash | 1);
             } else {
                 int hash = Hash(seed, i + PrimeX, j + PrimeY);
                 int index1 = hash & (127 << 1);
                 int index2 = (hash >> 7) & (255 << 1);
-                float xg = Gradients2D[index1];
-                float yg = Gradients2D[index1 | 1];
+                float xg = gradient2D(index1);
+                float yg = gradient2D(index1 | 1);
                 float value = x2 * xg + y2 * yg;
-                float xgo = RandVecs2D[index2];
-                float ygo = RandVecs2D[index2 | 1];
+                float xgo = randomVector2D(index2);
+                float ygo = randomVector2D(index2 | 1);
                 xo = value * xgo;
                 yo = value * ygo;
             }
@@ -493,17 +500,17 @@ public class DomainWarpProcessor {
                 float xo, yo;
                 if (outGradOnly) {
                     int hash = Hash(seed, i, j + PrimeY) & (255 << 1);
-                    xo = RandVecs2D[hash];
-                    yo = RandVecs2D[hash | 1];
+                    xo = randomVector2D(hash);
+                    yo = randomVector2D(hash | 1);
                 } else {
                     int hash = Hash(seed, i, j + PrimeY);
                     int index1 = hash & (127 << 1);
                     int index2 = (hash >> 7) & (255 << 1);
-                    float xg = Gradients2D[index1];
-                    float yg = Gradients2D[index1 | 1];
+                    float xg = gradient2D(index1);
+                    float yg = gradient2D(index1 | 1);
                     float value = x1 * xg + y1 * yg;
-                    float xgo = RandVecs2D[index2];
-                    float ygo = RandVecs2D[index2 | 1];
+                    float xgo = randomVector2D(index2);
+                    float ygo = randomVector2D(index2 | 1);
                     xo = value * xgo;
                     yo = value * ygo;
                 }
@@ -519,17 +526,17 @@ public class DomainWarpProcessor {
                 float xo, yo;
                 if (outGradOnly) {
                     int hash = Hash(seed, i + PrimeX, j) & (255 << 1);
-                    xo = RandVecs2D[hash];
-                    yo = RandVecs2D[hash | 1];
+                    xo = randomVector2D(hash);
+                    yo = randomVector2D(hash | 1);
                 } else {
                     int hash = Hash(seed, i + PrimeX, j);
                     int index1 = hash & (127 << 1);
                     int index2 = (hash >> 7) & (255 << 1);
-                    float xg = Gradients2D[index1];
-                    float yg = Gradients2D[index1 | 1];
+                    float xg = gradient2D(index1);
+                    float yg = gradient2D(index1 | 1);
                     float value = x1 * xg + y1 * yg;
-                    float xgo = RandVecs2D[index2];
-                    float ygo = RandVecs2D[index2 | 1];
+                    float xgo = randomVector2D(index2);
+                    float ygo = randomVector2D(index2 | 1);
                     xo = value * xgo;
                     yo = value * ygo;
                 }
@@ -542,17 +549,20 @@ public class DomainWarpProcessor {
         coord.y += vy * warpAmp;
     }
 
-    private void singleDomainWarpOpenSimplex2Gradient(int seed, float warpAmp, float frequency, float x, float y, float z, Vector3 coord, boolean outGradOnly) {
+    private void singleDomainWarpOpenSimplex2Gradient(int seed, float warpAmp, float frequency, double x, double y, double z, Vector3 coord, boolean outGradOnly) {
         x *= frequency;
         y *= frequency;
         z *= frequency;
 
-        int i = FastRound(x);
-        int j = FastRound(y);
-        int k = FastRound(z);
-        float x0 = x - i;
-        float y0 = y - j;
-        float z0 = z - k;
+        long cellI = roundLattice(x);
+        int i = (int) cellI;
+        long cellJ = roundLattice(y);
+        int j = (int) cellJ;
+        long cellK = roundLattice(z);
+        int k = (int) cellK;
+        float x0 = (float) (x - cellI);
+        float y0 = (float) (y - cellJ);
+        float z0 = (float) (z - cellK);
 
         int xNSign = (int) (-x0 - 1.0f) | 1;
         int yNSign = (int) (-y0 - 1.0f) | 1;
@@ -576,20 +586,20 @@ public class DomainWarpProcessor {
                 float xo, yo, zo;
                 if (outGradOnly) {
                     int hash = Hash(seed, i, j, k) & (255 << 2);
-                    xo = RandVecs3D[hash];
-                    yo = RandVecs3D[hash | 1];
-                    zo = RandVecs3D[hash | 2];
+                    xo = randomVector3D(hash);
+                    yo = randomVector3D(hash | 1);
+                    zo = randomVector3D(hash | 2);
                 } else {
                     int hash = Hash(seed, i, j, k);
                     int index1 = hash & (63 << 2);
                     int index2 = (hash >> 6) & (255 << 2);
-                    float xg = Gradients3D[index1];
-                    float yg = Gradients3D[index1 | 1];
-                    float zg = Gradients3D[index1 | 2];
+                    float xg = gradient3D(index1);
+                    float yg = gradient3D(index1 | 1);
+                    float zg = gradient3D(index1 | 2);
                     float value = x0 * xg + y0 * yg + z0 * zg;
-                    float xgo = RandVecs3D[index2];
-                    float ygo = RandVecs3D[index2 | 1];
-                    float zgo = RandVecs3D[index2 | 2];
+                    float xgo = randomVector3D(index2);
+                    float ygo = randomVector3D(index2 | 1);
+                    float zgo = randomVector3D(index2 | 2);
                     xo = value * xgo;
                     yo = value * ygo;
                     zo = value * zgo;
@@ -627,20 +637,20 @@ public class DomainWarpProcessor {
                 float xo, yo, zo;
                 if (outGradOnly) {
                     int hash = Hash(seed, i1, j1, k1) & (255 << 2);
-                    xo = RandVecs3D[hash];
-                    yo = RandVecs3D[hash | 1];
-                    zo = RandVecs3D[hash | 2];
+                    xo = randomVector3D(hash);
+                    yo = randomVector3D(hash | 1);
+                    zo = randomVector3D(hash | 2);
                 } else {
                     int hash = Hash(seed, i1, j1, k1);
                     int index1 = hash & (63 << 2);
                     int index2 = (hash >> 6) & (255 << 2);
-                    float xg = Gradients3D[index1];
-                    float yg = Gradients3D[index1 | 1];
-                    float zg = Gradients3D[index1 | 2];
+                    float xg = gradient3D(index1);
+                    float yg = gradient3D(index1 | 1);
+                    float zg = gradient3D(index1 | 2);
                     float value = x1 * xg + y1 * yg + z1 * zg;
-                    float xgo = RandVecs3D[index2];
-                    float ygo = RandVecs3D[index2 | 1];
-                    float zgo = RandVecs3D[index2 | 2];
+                    float xgo = randomVector3D(index2);
+                    float ygo = randomVector3D(index2 | 1);
+                    float zgo = randomVector3D(index2 | 2);
                     xo = value * xgo;
                     yo = value * ygo;
                     zo = value * zgo;

@@ -87,8 +87,8 @@ public class Simplex4DNoiseGen implements NoiseGenerator {
         // Skew the (x,y,z,w) space to determine which cell of 24 simplices we're in
         double skew = (x + y + z + w) * F4;
         double sx = x + skew, sy = y + skew, sz = z + skew, sw = w + skew;
-        long i = (long) Math.floor(sx), j = (long) Math.floor(sy);
-        long k = (long) Math.floor(sz), l = (long) Math.floor(sw);
+        long i = floorCell(sx), j = floorCell(sy);
+        long k = floorCell(sz), l = floorCell(sw);
 
         // Unskew local offsets to avoid subtracting two large world positions.
         float fx = (float) (sx - i), fy = (float) (sy - j);
@@ -174,7 +174,7 @@ public class Simplex4DNoiseGen implements NoiseGenerator {
         int gi4 = hash4D(seed, i + 1, j + 1, k + 1, l + 1) & 31;
 
         // Calculate the contribution from the five corners
-        float t0 = 0.6f - x0 * x0 - y0 * y0 - z0 * z0 - w0 * w0;
+        float t0 = 0.5f - x0 * x0 - y0 * y0 - z0 * z0 - w0 * w0;
         if (t0 < 0) {
             n0 = 0.0f;
         } else {
@@ -182,7 +182,7 @@ public class Simplex4DNoiseGen implements NoiseGenerator {
             n0 = t0 * t0 * gradCoord4D(gi0, x0, y0, z0, w0);
         }
 
-        float t1 = 0.6f - x1 * x1 - y1 * y1 - z1 * z1 - w1 * w1;
+        float t1 = 0.5f - x1 * x1 - y1 * y1 - z1 * z1 - w1 * w1;
         if (t1 < 0) {
             n1 = 0.0f;
         } else {
@@ -190,7 +190,7 @@ public class Simplex4DNoiseGen implements NoiseGenerator {
             n1 = t1 * t1 * gradCoord4D(gi1, x1, y1, z1, w1);
         }
 
-        float t2 = 0.6f - x2 * x2 - y2 * y2 - z2 * z2 - w2 * w2;
+        float t2 = 0.5f - x2 * x2 - y2 * y2 - z2 * z2 - w2 * w2;
         if (t2 < 0) {
             n2 = 0.0f;
         } else {
@@ -198,7 +198,7 @@ public class Simplex4DNoiseGen implements NoiseGenerator {
             n2 = t2 * t2 * gradCoord4D(gi2, x2, y2, z2, w2);
         }
 
-        float t3 = 0.6f - x3 * x3 - y3 * y3 - z3 * z3 - w3 * w3;
+        float t3 = 0.5f - x3 * x3 - y3 * y3 - z3 * z3 - w3 * w3;
         if (t3 < 0) {
             n3 = 0.0f;
         } else {
@@ -206,7 +206,7 @@ public class Simplex4DNoiseGen implements NoiseGenerator {
             n3 = t3 * t3 * gradCoord4D(gi3, x3, y3, z3, w3);
         }
 
-        float t4 = 0.6f - x4 * x4 - y4 * y4 - z4 * z4 - w4 * w4;
+        float t4 = 0.5f - x4 * x4 - y4 * y4 - z4 * z4 - w4 * w4;
         if (t4 < 0) {
             n4 = 0.0f;
         } else {
@@ -215,7 +215,7 @@ public class Simplex4DNoiseGen implements NoiseGenerator {
         }
 
         // Sum up and scale the result to cover the range [-1,1]
-        return 27.0f * (n0 + n1 + n2 + n3 + n4);
+        return 62.0f * (n0 + n1 + n2 + n3 + n4);
     }
 
     @Override
@@ -245,7 +245,7 @@ public class Simplex4DNoiseGen implements NoiseGenerator {
      */
     private static float gradCoord4D(int gradIdx, float x, float y, float z, float w) {
         int idx = gradIdx << 2; // gradIdx * 4
-        return NoiseGradients.Gradients4D[idx] * x + NoiseGradients.Gradients4D[idx + 1] * y +
-               NoiseGradients.Gradients4D[idx + 2] * z + NoiseGradients.Gradients4D[idx + 3] * w;
+        return NoiseGradients.gradient4D(idx) * x + NoiseGradients.gradient4D(idx + 1) * y +
+               NoiseGradients.gradient4D(idx + 2) * z + NoiseGradients.gradient4D(idx + 3) * w;
     }
 }

@@ -34,7 +34,7 @@ import com.cognitivedynamics.noisegen.warp.DomainWarpProcessor;
 /**
  * FastNoiseLite - Fast portable noise library.
  *
- * This is a facade class that maintains 100% backward compatibility with the original
+ * This facade follows the source conventions of the original
  * monolithic FastNoiseLite while delegating to modular components for better maintainability.
  *
  * <h2>Usage Example:</h2>
@@ -69,12 +69,12 @@ public class FastNoiseLite {
         FBm,
         Ridged,
         PingPong,
+        DomainWarpProgressive,
+        DomainWarpIndependent,
         /** [EXT] Billow noise - soft, cloud-like (inverted ridged) */
         Billow,
         /** [EXT] Hybrid multifractal - multiplicative/additive blend for terrain */
-        HybridMulti,
-        DomainWarpProgressive,
-        DomainWarpIndependent
+        HybridMulti
     }
 
     public enum CellularDistanceFunction {
@@ -100,21 +100,35 @@ public class FastNoiseLite {
         BasicGrid
     }
 
+    /** Upstream-compatible source name for the domain warp vector. */
+    public static class Vector2 extends com.cognitivedynamics.noisegen.Vector2 {
+        public Vector2(float x, float y) {
+            super(x, y);
+        }
+    }
+
+    /** Upstream-compatible source name for the domain warp vector. */
+    public static class Vector3 extends com.cognitivedynamics.noisegen.Vector3 {
+        public Vector3(float x, float y, float z) {
+            super(x, y, z);
+        }
+    }
+
     // Configuration
     private final NoiseConfig config = new NoiseConfig();
 
-    // Generators (created lazily based on noise type)
-    private NoiseGenerator simplexGen;
-    private NoiseGenerator simplex2SGen;
-    // Concurrent first samples must see the cellular generator's initialized settings.
-    private volatile CellularNoiseGen cellularGen;
-    private NoiseGenerator perlinGen;
-    private NoiseGenerator valueCubicGen;
-    private NoiseGenerator valueGen;
-    private NoiseGenerator simplex4DGen;
-
-    // Processors
-    private DomainWarpProcessor warpProcessor;
+    private static final NoiseGenerator SIMPLEX = new SimplexNoiseGen(false);
+    private static final NoiseGenerator SIMPLEX_SMOOTH = new SimplexNoiseGen(true);
+    private static final NoiseGenerator PERLIN = new PerlinNoiseGen();
+    private static final NoiseGenerator VALUE = new ValueNoiseGen(false);
+    private static final NoiseGenerator VALUE_CUBIC = new ValueNoiseGen(true);
+    private static final NoiseGenerator SIMPLEX_4D = new Simplex4DNoiseGen();
+    private final CellularNoiseGen cellularGen = new CellularNoiseGen(config.getCellularDistanceFunction(),
+            config.getCellularReturnType(), config.getCellularJitterModifier());
+    private NoiseGenerator generator = SIMPLEX;
+    private FractalProcessor fractal = new FractalProcessor(config, generator);
+    private final FractalProcessor fractal4D = new FractalProcessor(config, SIMPLEX_4D);
+    private final DomainWarpProcessor warpProcessor = new DomainWarpProcessor(config);
 
     /**
      * Create new FastNoise object with default seed (1337)
@@ -169,12 +183,24 @@ public class FastNoiseLite {
      */
     public void SetNoiseType(NoiseType noiseType) {
         config.setNoiseType(toInternal(noiseType));
+        generator = switch (noiseType) {
+            case OpenSimplex2 -> SIMPLEX;
+            case OpenSimplex2S -> SIMPLEX_SMOOTH;
+            case Cellular -> cellularGen;
+            case Perlin -> PERLIN;
+            case Value -> VALUE;
+            case ValueCubic -> VALUE_CUBIC;
+        };
+        fractal = new FractalProcessor(config, generator);
     }
 
     /** Whether the 2D field uses the plain OpenSimplex2 kernel. */
     public boolean usesPlainSimplex2D() {
         return config.getNoiseType() == NoiseTypes.NoiseType.OpenSimplex2
-                && config.getFractalType() == NoiseTypes.FractalType.None;
+                && switch (config.getFractalType()) {
+                    case None, DomainWarpProgressive, DomainWarpIndependent -> true;
+                    default -> false;
+                };
     }
 
     /**
@@ -242,9 +268,7 @@ public class FastNoiseLite {
      */
     public void SetCellularDistanceFunction(CellularDistanceFunction cellularDistanceFunction) {
         config.setCellularDistanceFunction(toInternal(cellularDistanceFunction));
-        if (cellularGen != null) {
-            cellularGen.setDistanceFunction(toInternal(cellularDistanceFunction));
-        }
+        cellularGen.setDistanceFunction(toInternal(cellularDistanceFunction));
     }
 
     /**
@@ -253,9 +277,7 @@ public class FastNoiseLite {
      */
     public void SetCellularReturnType(CellularReturnType cellularReturnType) {
         config.setCellularReturnType(toInternal(cellularReturnType));
-        if (cellularGen != null) {
-            cellularGen.setReturnType(toInternal(cellularReturnType));
-        }
+        cellularGen.setReturnType(toInternal(cellularReturnType));
     }
 
     /**
@@ -265,9 +287,7 @@ public class FastNoiseLite {
      */
     public void SetCellularJitter(float cellularJitter) {
         config.setCellularJitterModifier(cellularJitter);
-        if (cellularGen != null) {
-            cellularGen.setJitterModifier(cellularJitter);
-        }
+        cellularGen.setJitterModifier(cellularJitter);
     }
 
     /**
@@ -298,17 +318,23 @@ public class FastNoiseLite {
 
     /** Samples world coordinates with an explicit seed and the current settings. */
     public float getNoiseWithSeed(int seed, double x, double y) {
-        return sample2D(seed, config.getOctaves(), x, y);
+        return sample2D(seed, config.getOctaves(), config.getFrequency(), x, y);
     }
 
     /** Samples world coordinates using an octave count local to this call. */
     public float getNoiseWithOctaves(int octaves, double x, double y) {
-        return sample2D(config.getSeed(), octaves, x, y);
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
+        return sample2D(config.getSeed(), octaves, config.getFrequency(), x, y);
     }
 
-    private float sample2D(int seed, int octaves, double x, double y) {
-        x *= config.getFrequency();
-        y *= config.getFrequency();
+    /** Sample the configured field with a caller-supplied frequency in world units. */
+    public float getNoiseAtFrequency(int seed, double frequency, double x, double y) {
+        return sample2D(seed, config.getOctaves(), frequency, x, y);
+    }
+
+    private float sample2D(int seed, int octaves, double frequency, double x, double y) {
+        x *= frequency;
+        y *= frequency;
 
         NoiseTypes.NoiseType noiseType = config.getNoiseType();
         switch (noiseType) {
@@ -323,11 +349,10 @@ public class FastNoiseLite {
                 break;
         }
 
-        NoiseGenerator generator = getNoiseGenerator();
         NoiseTypes.FractalType type = config.getFractalType();
         return switch (type) {
             case FBm, Ridged, PingPong, Billow, HybridMulti ->
-                    new FractalProcessor(config, generator).sample2D(type, seed, octaves, x, y);
+                    fractal.sample2D(type, seed, octaves, x, y);
             default -> generator.single2D(seed, x, y);
         };
     }
@@ -342,18 +367,24 @@ public class FastNoiseLite {
 
     /** Samples world coordinates with an explicit seed and the current settings. */
     public float getNoiseWithSeed(int seed, double x, double y, double z) {
-        return sample3D(seed, config.getOctaves(), x, y, z);
+        return sample3D(seed, config.getOctaves(), config.getFrequency(), x, y, z);
     }
 
     /** Samples world coordinates using an octave count local to this call. */
     public float getNoiseWithOctaves(int octaves, double x, double y, double z) {
-        return sample3D(config.getSeed(), octaves, x, y, z);
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
+        return sample3D(config.getSeed(), octaves, config.getFrequency(), x, y, z);
     }
 
-    private float sample3D(int seed, int octaves, double x, double y, double z) {
-        x *= config.getFrequency();
-        y *= config.getFrequency();
-        z *= config.getFrequency();
+    /** Sample the configured field with a caller-supplied frequency in world units. */
+    public float getNoiseAtFrequency(int seed, double frequency, double x, double y, double z) {
+        return sample3D(seed, config.getOctaves(), frequency, x, y, z);
+    }
+
+    private float sample3D(int seed, int octaves, double frequency, double x, double y, double z) {
+        x *= frequency;
+        y *= frequency;
+        z *= frequency;
 
         TransformType3D transformType3D = config.getTransformType3D();
         switch (transformType3D) {
@@ -386,11 +417,10 @@ public class FastNoiseLite {
                 break;
         }
 
-        NoiseGenerator generator = getNoiseGenerator();
         NoiseTypes.FractalType type = config.getFractalType();
         return switch (type) {
             case FBm, Ridged, PingPong, Billow, HybridMulti ->
-                    new FractalProcessor(config, generator).sample3D(type, seed, octaves, x, y, z);
+                    fractal.sample3D(type, seed, octaves, x, y, z);
             default -> generator.single3D(seed, x, y, z);
         };
     }
@@ -414,26 +444,31 @@ public class FastNoiseLite {
 
     /** Samples world coordinates with an explicit seed and the current settings. */
     public float getNoiseWithSeed(int seed, double x, double y, double z, double w) {
-        return sample4D(seed, config.getOctaves(), x, y, z, w);
+        return sample4D(seed, config.getOctaves(), config.getFrequency(), x, y, z, w);
     }
 
     /** Samples world coordinates using an octave count local to this call. */
     public float getNoiseWithOctaves(int octaves, double x, double y, double z, double w) {
-        return sample4D(config.getSeed(), octaves, x, y, z, w);
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
+        return sample4D(config.getSeed(), octaves, config.getFrequency(), x, y, z, w);
     }
 
-    private float sample4D(int seed, int octaves, double x, double y, double z, double w) {
-        x *= config.getFrequency();
-        y *= config.getFrequency();
-        z *= config.getFrequency();
-        w *= config.getFrequency();
+    /** Sample the configured field with a caller-supplied frequency in world units. */
+    public float getNoiseAtFrequency(int seed, double frequency, double x, double y, double z, double w) {
+        return sample4D(seed, config.getOctaves(), frequency, x, y, z, w);
+    }
 
-        NoiseGenerator generator = get4DNoiseGenerator();
+    private float sample4D(int seed, int octaves, double frequency, double x, double y, double z, double w) {
+        x *= frequency;
+        y *= frequency;
+        z *= frequency;
+        w *= frequency;
+
         NoiseTypes.FractalType type = config.getFractalType();
         return switch (type) {
             case FBm, Ridged, PingPong, Billow, HybridMulti ->
-                    new FractalProcessor(config, generator).sample4D(type, seed, octaves, x, y, z, w);
-            default -> generator.single4D(seed, x, y, z, w);
+                    fractal4D.sample4D(type, seed, octaves, x, y, z, w);
+            default -> SIMPLEX_4D.single4D(seed, x, y, z, w);
         };
     }
 
@@ -448,17 +483,17 @@ public class FastNoiseLite {
      * noise = GetNoise(coord.x, coord.y);
      * }</pre>
      */
-    public void DomainWarp(Vector2 coord) {
+    public void DomainWarp(com.cognitivedynamics.noisegen.Vector2 coord) {
         NoiseTypes.FractalType fractalType = config.getFractalType();
         switch (fractalType) {
             case DomainWarpProgressive:
-                getWarpProcessor().domainWarpFractalProgressive(coord);
+                warpProcessor.domainWarpFractalProgressive(coord);
                 break;
             case DomainWarpIndependent:
-                getWarpProcessor().domainWarpFractalIndependent(coord);
+                warpProcessor.domainWarpFractalIndependent(coord);
                 break;
             default:
-                getWarpProcessor().domainWarpSingle(coord);
+                warpProcessor.domainWarpSingle(coord);
                 break;
         }
     }
@@ -472,68 +507,22 @@ public class FastNoiseLite {
      * noise = GetNoise(coord.x, coord.y, coord.z);
      * }</pre>
      */
-    public void DomainWarp(Vector3 coord) {
+    public void DomainWarp(com.cognitivedynamics.noisegen.Vector3 coord) {
         NoiseTypes.FractalType fractalType = config.getFractalType();
         switch (fractalType) {
             case DomainWarpProgressive:
-                getWarpProcessor().domainWarpFractalProgressive(coord);
+                warpProcessor.domainWarpFractalProgressive(coord);
                 break;
             case DomainWarpIndependent:
-                getWarpProcessor().domainWarpFractalIndependent(coord);
+                warpProcessor.domainWarpFractalIndependent(coord);
                 break;
             default:
-                getWarpProcessor().domainWarpSingle(coord);
+                warpProcessor.domainWarpSingle(coord);
                 break;
         }
     }
 
     // ==================== Internal Helpers ====================
-
-    private NoiseGenerator getNoiseGenerator() {
-        switch (config.getNoiseType()) {
-            case OpenSimplex2:
-                if (simplexGen == null) simplexGen = new SimplexNoiseGen(false);
-                return simplexGen;
-            case OpenSimplex2S:
-                if (simplex2SGen == null) simplex2SGen = new SimplexNoiseGen(true);
-                return simplex2SGen;
-            case Cellular:
-                if (cellularGen == null) {
-                    cellularGen = new CellularNoiseGen(
-                            config.getCellularDistanceFunction(),
-                            config.getCellularReturnType(),
-                            config.getCellularJitterModifier()
-                    );
-                }
-                return cellularGen;
-            case Perlin:
-                if (perlinGen == null) perlinGen = new PerlinNoiseGen();
-                return perlinGen;
-            case ValueCubic:
-                if (valueCubicGen == null) valueCubicGen = new ValueNoiseGen(true);
-                return valueCubicGen;
-            case Value:
-                if (valueGen == null) valueGen = new ValueNoiseGen(false);
-                return valueGen;
-            default:
-                if (simplexGen == null) simplexGen = new SimplexNoiseGen(false);
-                return simplexGen;
-        }
-    }
-
-    private DomainWarpProcessor getWarpProcessor() {
-        if (warpProcessor == null) {
-            warpProcessor = new DomainWarpProcessor(config);
-        }
-        return warpProcessor;
-    }
-
-    private NoiseGenerator get4DNoiseGenerator() {
-        if (simplex4DGen == null) {
-            simplex4DGen = new Simplex4DNoiseGen();
-        }
-        return simplex4DGen;
-    }
 
     // ==================== Enum Conversion Helpers ====================
 

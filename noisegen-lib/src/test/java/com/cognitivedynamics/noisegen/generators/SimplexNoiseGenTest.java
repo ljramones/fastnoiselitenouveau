@@ -36,7 +36,7 @@ class SimplexNoiseGenTest {
                     float value = simplex2Gen.single2D(seed, x * 0.01f, y * 0.01f);
                     assertFalse(Float.isNaN(value),
                         String.format("NaN at (%d, %d)", x, y));
-                    assertTrue(value >= -1.5f && value <= 1.5f,
+                    assertTrue(value >= -1.0f && value <= 1.0f,
                         String.format("Value %.4f out of range at (%d, %d)", value, x, y));
                 }
             }
@@ -105,7 +105,7 @@ class SimplexNoiseGenTest {
                         float value = simplex2Gen.single3D(seed, x * 0.01f, y * 0.01f, z * 0.01f);
                         assertFalse(Float.isNaN(value),
                             String.format("NaN at (%d, %d, %d)", x, y, z));
-                        assertTrue(value >= -1.5f && value <= 1.5f,
+                        assertTrue(value >= -1.0f && value <= 1.0f,
                             String.format("Value %.4f out of range at (%d, %d, %d)",
                                 value, x, y, z));
                     }
@@ -157,7 +157,7 @@ class SimplexNoiseGenTest {
                     float value = simplex2SGen.single2D(seed, x * 0.01f, y * 0.01f);
                     assertFalse(Float.isNaN(value),
                         String.format("NaN at (%d, %d)", x, y));
-                    assertTrue(value >= -1.5f && value <= 1.5f,
+                    assertTrue(value >= -1.0f && value <= 1.0f,
                         String.format("Value %.4f out of range at (%d, %d)", value, x, y));
                 }
             }
@@ -173,7 +173,7 @@ class SimplexNoiseGenTest {
                         float value = simplex2SGen.single3D(seed, x * 0.01f, y * 0.01f, z * 0.01f);
                         assertFalse(Float.isNaN(value),
                             String.format("NaN at (%d, %d, %d)", x, y, z));
-                        assertTrue(value >= -1.5f && value <= 1.5f,
+                        assertTrue(value >= -1.0f && value <= 1.0f,
                             String.format("Value %.4f out of range at (%d, %d, %d)",
                                 value, x, y, z));
                     }

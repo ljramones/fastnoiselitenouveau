@@ -37,8 +37,8 @@ public class PerlinNoiseGen implements NoiseGenerator {
 
     @Override
     public float single2D(int seed, double x, double y) {
-        long cellX = (long) Math.floor(x);
-        long cellY = (long) Math.floor(y);
+        long cellX = floorCell(x);
+        long cellY = floorCell(y);
         int x0 = (int) cellX;
         int y0 = (int) cellY;
 
@@ -68,9 +68,9 @@ public class PerlinNoiseGen implements NoiseGenerator {
 
     @Override
     public float single3D(int seed, double x, double y, double z) {
-        long cellX = (long) Math.floor(x);
-        long cellY = (long) Math.floor(y);
-        long cellZ = (long) Math.floor(z);
+        long cellX = floorCell(x);
+        long cellY = floorCell(y);
+        long cellZ = floorCell(z);
         int x0 = (int) cellX;
         int y0 = (int) cellY;
         int z0 = (int) cellZ;

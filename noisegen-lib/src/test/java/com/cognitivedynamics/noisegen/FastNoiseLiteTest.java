@@ -64,7 +64,7 @@ class FastNoiseLiteTest {
                     float value = noise.GetNoise(x, y);
                     assertFalse(Float.isNaN(value),
                         String.format("NaN at (%d, %d) for %s", x, y, noiseType));
-                    assertTrue(value >= -1.5f && value <= 1.5f,
+                    assertTrue(value >= -1.0f && value <= 1.0f,
                         String.format("Value %.4f out of range at (%d, %d) for %s",
                             value, x, y, noiseType));
                 }
@@ -84,7 +84,7 @@ class FastNoiseLiteTest {
                         float value = noise.GetNoise(x, y, z);
                         assertFalse(Float.isNaN(value),
                             String.format("NaN at (%d, %d, %d) for %s", x, y, z, noiseType));
-                        assertTrue(value >= -1.5f && value <= 1.5f,
+                        assertTrue(value >= -1.0f && value <= 1.0f,
                             String.format("Value %.4f out of range at (%d, %d, %d) for %s",
                                 value, x, y, z, noiseType));
                     }
@@ -381,7 +381,7 @@ class FastNoiseLiteTest {
                         float value = noise.GetNoise(x, y, z);
                         assertFalse(Float.isNaN(value),
                             String.format("NaN at (%d, %d, %d) for %s", x, y, z, rotationType));
-                        assertTrue(value >= -1.5f && value <= 1.5f,
+                        assertTrue(value >= -1.0f && value <= 1.0f,
                             String.format("Value out of range at (%d, %d, %d) for %s",
                                 x, y, z, rotationType));
                     }
@@ -481,6 +481,10 @@ class FastNoiseLiteTest {
             assertEquals(1, FastNoiseLite.FractalType.FBm.ordinal());
             assertEquals(2, FastNoiseLite.FractalType.Ridged.ordinal());
             assertEquals(3, FastNoiseLite.FractalType.PingPong.ordinal());
+            assertEquals(4, FastNoiseLite.FractalType.DomainWarpProgressive.ordinal());
+            assertEquals(5, FastNoiseLite.FractalType.DomainWarpIndependent.ordinal());
+            assertEquals(6, FastNoiseLite.FractalType.Billow.ordinal());
+            assertEquals(7, FastNoiseLite.FractalType.HybridMulti.ordinal());
         }
 
         @Test
@@ -494,7 +498,7 @@ class FastNoiseLiteTest {
             float value = noise.GetNoise(10f, 20f, 30f);
 
             assertFalse(Float.isNaN(value));
-            assertTrue(value >= -1.5f && value <= 1.5f);
+            assertTrue(value >= -1.0f && value <= 1.0f);
         }
 
         @Test
@@ -539,13 +543,13 @@ class FastNoiseLiteTest {
             float highVariation = calculateMaxMinDiff(highFreq);
 
             // Higher frequency should show more variation in the same sample range
-            assertTrue(highVariation > lowVariation * 0.5f || lowVariation > highVariation * 0.5f,
+            assertTrue(highVariation > lowVariation,
                 "Different frequencies should produce different variation patterns");
         }
 
         private float calculateMaxMinDiff(float[] values) {
             float min = Float.MAX_VALUE;
-            float max = Float.MIN_VALUE;
+            float max = Float.NEGATIVE_INFINITY;
             for (float v : values) {
                 if (v < min) min = v;
                 if (v > max) max = v;

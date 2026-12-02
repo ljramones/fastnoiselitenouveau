@@ -67,6 +67,17 @@ public class ChainedTransform implements NoiseTransform {
         return this;
     }
 
+    /** Freeze the order of this chain and any nested chains for concurrent graph evaluation. */
+    public ChainedTransform snapshot() {
+        return new ChainedTransform(this);
+    }
+
+    private ChainedTransform(ChainedTransform original) {
+        transforms = original.transforms.stream()
+                .map(t -> t instanceof ChainedTransform chain ? chain.snapshot() : t)
+                .toList();
+    }
+
     @Override
     public float apply(float value) {
         float result = value;

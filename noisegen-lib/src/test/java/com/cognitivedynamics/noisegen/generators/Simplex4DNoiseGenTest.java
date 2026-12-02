@@ -37,7 +37,7 @@ class Simplex4DNoiseGenTest {
                                     x * 0.1f, y * 0.1f, z * 0.1f, w * 0.1f);
                             assertFalse(Float.isNaN(value),
                                     String.format("NaN at (%d, %d, %d, %d)", x, y, z, w));
-                            assertTrue(value >= -1.5f && value <= 1.5f,
+                            assertTrue(value >= -1.0f && value <= 1.0f,
                                     String.format("Value %.4f out of range at (%d, %d, %d, %d)",
                                             value, x, y, z, w));
                         }
@@ -277,7 +277,7 @@ class Simplex4DNoiseGenTest {
         void noiseShouldUseFullRange() {
             int seed = 1337;
             float min = Float.MAX_VALUE;
-            float max = Float.MIN_VALUE;
+            float max = Float.NEGATIVE_INFINITY;
 
             for (int i = 0; i < 500; i++) {
                 float value = simplex4D.single4D(seed,

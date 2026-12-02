@@ -159,7 +159,7 @@ class FluentApiTest {
 
             // Values should vary
             double min = Double.MAX_VALUE;
-            double max = Double.MIN_VALUE;
+            double max = Double.NEGATIVE_INFINITY;
             for (int y = 0; y < 32; y++) {
                 for (int x = 0; x < 32; x++) {
                     min = Math.min(min, heightmap[y][x]);

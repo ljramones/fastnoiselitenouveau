@@ -277,11 +277,11 @@ NoiseTransform t = new PowerTransform(0.5f);
 Create ridge patterns from noise.
 
 ```java
-// Basic ridge: 1 - |value|
+// Absolute value
 NoiseTransform t = new RidgeTransform();
 
-// With offset
-NoiseTransform t = new RidgeTransform(0.5f);
+// Square root of the absolute value
+NoiseTransform rounded = new RidgeTransform(false, 0.5f);
 ```
 
 #### ClampTransform
@@ -304,16 +304,13 @@ Create stepped terraces.
 ```java
 // 8 terrace levels
 NoiseTransform t = TerraceTransform.contours(8);
-
-// Custom levels
-NoiseTransform t = new TerraceTransform(new float[]{-0.5f, 0f, 0.3f, 0.7f, 1.0f});
 ```
 
 #### TurbulenceTransform
-Multiply by absolute value for turbulence effect.
+Take the absolute value, then apply the configured scale and offset.
 
 ```java
-NoiseTransform t = new TurbulenceTransform();  // value * |value|
+NoiseTransform t = new TurbulenceTransform();  // |value| * scale + offset
 ```
 
 #### QuantizeTransform
@@ -322,6 +319,9 @@ Quantize to discrete levels.
 ```java
 // Posterize to 8 levels
 NoiseTransform t = new QuantizeTransform(8);
+
+// Quantize to custom levels
+NoiseTransform custom = new QuantizeTransform(new float[]{-0.5f, 0f, 0.3f, 0.7f, 1.0f});
 ```
 
 #### ChainedTransform
@@ -359,7 +359,7 @@ ChunkedNoise chunked = new ChunkedNoise(base, 1000.0);  // chunk size
 // Works at huge coordinates without precision loss
 float value = chunked.getNoise(1_000_000_000.0, 2_500_000_000.0);
 
-// Inspect the exact chunk and seed used by the 3D sampler.
+// Use the chunk indices and placement seed for per-chunk objects. Terrain uses one global field.
 long[] chunk = chunked.getChunkCoordsLong(x, y, z);
 int seed = chunked.getChunkSeed(chunk[0], chunk[1], chunk[2]);
 float value3D = chunked.getNoise(x, y, z);
@@ -397,12 +397,12 @@ byte[] rgb = tiled.getSeamlessImageRGB(256, 256, TiledNoise.TERRAIN_GRADIENT);
 ```
 
 Available gradients:
-- `TiledNoise.GRAYSCALE_GRADIENT`
+- `TiledNoise.GRAYSCALE`
 - `TiledNoise.TERRAIN_GRADIENT`
 - `TiledNoise.HEAT_GRADIENT`
 
 ### LODNoise
-Distance-based level of detail selects an octave count for each sample. Other users of the base generator keep its configured octave count.
+Distance-based level of detail blends samples from adjacent octave counts. Each call uses its own detail level.
 
 ```java
 FastNoiseLite base = new FastNoiseLite(1337);

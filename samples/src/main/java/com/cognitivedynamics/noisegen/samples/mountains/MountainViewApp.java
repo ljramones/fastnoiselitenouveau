@@ -1,6 +1,7 @@
 package com.cognitivedynamics.noisegen.samples.mountains;
 
 import javafx.application.Application;
+import com.cognitivedynamics.noisegen.samples.RenderWorker;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.*;
@@ -28,6 +29,7 @@ import java.util.Random;
  * </ul>
  */
 public class MountainViewApp extends Application {
+    private final RenderWorker worker = new RenderWorker();
 
     private static final int SCENE_WIDTH = 900;
     private static final int SCENE_HEIGHT = 700;
@@ -304,45 +306,44 @@ public class MountainViewApp extends Application {
             double heightScale = heightSlider.getValue();
             float meshSize = (float) meshSizeSlider.getValue();
 
-            // Create new terrain
-            terrain = new MountainTerrain(seed, baseFreq, ridgeFreq, detailFreq, warp, heightScale);
-
-            // Generate heightmap
-            float[][] heightmap = terrain.generateHeightmapFloat(
-                MESH_RESOLUTION, MESH_RESOLUTION,
-                0, 0, 1.0
-            );
-
-            // Build mesh
-            MeshView newMesh = TerrainMeshBuilder.buildTerrainMesh(
-                heightmap,
-                meshSize, meshSize,
-                100  // Height multiplier for visual scale
-            );
-
-            // Apply material
-            newMesh.setMaterial(TerrainMeshBuilder.createMountainMaterial());
-
-            // Update wireframe mode
-            if (wireframeCheck.isSelected()) {
-                newMesh.setDrawMode(javafx.scene.shape.DrawMode.LINE);
-            }
-
-            // Replace old mesh
-            if (currentMesh != null) {
-                terrainGroup.getChildren().remove(currentMesh);
-            }
-            terrainGroup.getChildren().add(newMesh);
-            currentMesh = newMesh;
-
-            long elapsed = System.currentTimeMillis() - startTime;
-            int triangles = (MESH_RESOLUTION - 1) * (MESH_RESOLUTION - 1) * 2;
-            statusLabel.setText(String.format("Generated %d×%d mesh (%,d triangles) in %d ms",
-                MESH_RESOLUTION, MESH_RESOLUTION, triangles, elapsed));
+            statusLabel.setText("Generating terrain...");
+            worker.submit(() -> new MountainTerrain(seed, baseFreq, ridgeFreq, detailFreq, warp, heightScale)
+                    .generateHeightmapFloat(MESH_RESOLUTION, MESH_RESOLUTION, 0, 0, 1.0),
+                heightmap -> displayTerrain(heightmap, meshSize, startTime),
+                error -> statusLabel.setText("Render failed: " + error.getMessage()));
 
         } catch (NumberFormatException e) {
             statusLabel.setText("Invalid seed value");
         }
+    }
+
+    private void displayTerrain(float[][] heightmap, float meshSize, long startTime) {
+        // Build mesh
+        MeshView newMesh = TerrainMeshBuilder.buildTerrainMesh(
+            heightmap,
+            meshSize, meshSize,
+            100  // Height multiplier for visual scale
+        );
+
+        // Apply material
+        newMesh.setMaterial(TerrainMeshBuilder.createMountainMaterial());
+
+        // Update wireframe mode
+        if (wireframeCheck.isSelected()) {
+            newMesh.setDrawMode(javafx.scene.shape.DrawMode.LINE);
+        }
+
+        // Replace old mesh
+        if (currentMesh != null) {
+            terrainGroup.getChildren().remove(currentMesh);
+        }
+        terrainGroup.getChildren().add(newMesh);
+        currentMesh = newMesh;
+
+        long elapsed = System.currentTimeMillis() - startTime;
+        int triangles = (MESH_RESOLUTION - 1) * (MESH_RESOLUTION - 1) * 2;
+        statusLabel.setText(String.format("Generated %d×%d mesh (%,d triangles) in %d ms",
+            MESH_RESOLUTION, MESH_RESOLUTION, triangles, elapsed));
     }
 
     private void updateWireframeMode() {
@@ -351,6 +352,11 @@ public class MountainViewApp extends Application {
                 javafx.scene.shape.DrawMode.LINE :
                 javafx.scene.shape.DrawMode.FILL);
         }
+    }
+
+    @Override
+    public void stop() {
+        worker.close();
     }
 
     public static void main(String[] args) {

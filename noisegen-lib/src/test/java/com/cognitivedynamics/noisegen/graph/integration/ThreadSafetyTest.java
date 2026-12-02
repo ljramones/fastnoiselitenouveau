@@ -78,29 +78,25 @@ class ThreadSafetyTest {
 
             int numThreads = 8;
             int iterationsPerThread = 1000;
-            CountDownLatch latch = new CountDownLatch(numThreads);
+            List<CompletableFuture<Void>> workers = new ArrayList<>();
             AtomicInteger errors = new AtomicInteger(0);
 
             for (int t = 0; t < numThreads; t++) {
                 final int threadId = t;
-                new Thread(() -> {
-                    try {
-                        for (int i = 0; i < iterationsPerThread; i++) {
-                            double x = threadId * 100 + i * 0.1;
-                            double y = threadId * 200 + i * 0.2;
-                            double value = node.evaluate2D(SEED, x, y);
+                workers.add(CompletableFuture.runAsync(() -> {
+                    for (int i = 0; i < iterationsPerThread; i++) {
+                        double x = threadId * 100 + i * 0.1;
+                        double y = threadId * 200 + i * 0.2;
+                        double value = node.evaluate2D(SEED, x, y);
 
-                            if (Double.isNaN(value) || Double.isInfinite(value)) {
-                                errors.incrementAndGet();
-                            }
+                        if (Double.isNaN(value) || Double.isInfinite(value)) {
+                            errors.incrementAndGet();
                         }
-                    } finally {
-                        latch.countDown();
                     }
-                }).start();
+                }));
             }
 
-            assertTrue(latch.await(30, TimeUnit.SECONDS));
+            CompletableFuture.allOf(workers.toArray(CompletableFuture[]::new)).orTimeout(30, TimeUnit.SECONDS).join();
             assertEquals(0, errors.get(), "Some evaluations produced invalid values");
         }
 
@@ -178,32 +174,28 @@ class ThreadSafetyTest {
             NoiseNode node = graph.simplex();
 
             int numThreads = 4;
-            CountDownLatch latch = new CountDownLatch(numThreads);
+            List<CompletableFuture<Void>> workers = new ArrayList<>();
             AtomicInteger errors = new AtomicInteger(0);
 
             for (int t = 0; t < numThreads; t++) {
                 final int seed = t * 1000;
-                new Thread(() -> {
-                    try {
-                        BulkEvaluator evaluator = new BulkEvaluator(seed);
-                        double[][] result = evaluator.fill2D(node, 32, 32, 0, 0, 1.0);
+                workers.add(CompletableFuture.runAsync(() -> {
+                    BulkEvaluator evaluator = new BulkEvaluator(seed);
+                    double[][] result = evaluator.fill2D(node, 32, 32, 0, 0, 1.0);
 
-                        // Verify results match individual evaluation
-                        for (int y = 0; y < 32; y++) {
-                            for (int x = 0; x < 32; x++) {
-                                double expected = node.evaluate2D(seed, x, y);
-                                if (Math.abs(expected - result[y][x]) > 0.0001) {
-                                    errors.incrementAndGet();
-                                }
+                    // Verify results match individual evaluation
+                    for (int y = 0; y < 32; y++) {
+                        for (int x = 0; x < 32; x++) {
+                            double expected = node.evaluate2D(seed, x, y);
+                            if (expected != result[y][x]) {
+                                errors.incrementAndGet();
                             }
                         }
-                    } finally {
-                        latch.countDown();
                     }
-                }).start();
+                }));
             }
 
-            assertTrue(latch.await(30, TimeUnit.SECONDS));
+            CompletableFuture.allOf(workers.toArray(CompletableFuture[]::new)).orTimeout(30, TimeUnit.SECONDS).join();
             assertEquals(0, errors.get());
         }
     }
@@ -257,7 +249,7 @@ class ThreadSafetyTest {
 
         @Test
         @DisplayName("should handle many concurrent graph evaluations")
-        void shouldHandleManyConcurrentEvaluations() throws InterruptedException {
+        void shouldHandleManyConcurrentEvaluations() throws InterruptedException, ExecutionException {
             // Create several different noise graphs
             NoiseNode[] graphs = {
                 graph.simplex(),
@@ -268,28 +260,25 @@ class ThreadSafetyTest {
             };
 
             int totalOperations = 10000;
-            CountDownLatch latch = new CountDownLatch(totalOperations);
+            List<Future<?>> workers = new ArrayList<>();
             AtomicInteger successCount = new AtomicInteger(0);
 
             ExecutorService executor = Executors.newFixedThreadPool(16);
 
             for (int i = 0; i < totalOperations; i++) {
                 final int index = i;
-                executor.submit(() -> {
-                    try {
-                        NoiseNode node = graphs[index % graphs.length];
-                        double value = node.evaluate2D(SEED, index * 0.1, index * 0.2);
-                        if (!Double.isNaN(value) && !Double.isInfinite(value)) {
-                            successCount.incrementAndGet();
-                        }
-                    } finally {
-                        latch.countDown();
+                workers.add(executor.submit(() -> {
+                    NoiseNode node = graphs[index % graphs.length];
+                    double value = node.evaluate2D(SEED, index * 0.1, index * 0.2);
+                    if (!Double.isNaN(value) && !Double.isInfinite(value)) {
+                        successCount.incrementAndGet();
                     }
-                });
+                }));
             }
 
             executor.shutdown();
-            assertTrue(latch.await(60, TimeUnit.SECONDS));
+            assertTrue(executor.awaitTermination(60, TimeUnit.SECONDS));
+            for (Future<?> worker : workers) worker.get();
             assertEquals(totalOperations, successCount.get(),
                 "All operations should succeed");
         }

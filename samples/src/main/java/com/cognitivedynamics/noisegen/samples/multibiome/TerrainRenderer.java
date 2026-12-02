@@ -1,8 +1,7 @@
 package com.cognitivedynamics.noisegen.samples.multibiome;
 
 import javafx.scene.canvas.Canvas;
-import javafx.scene.image.PixelFormat;
-import javafx.scene.image.WritableImage;
+import com.cognitivedynamics.noisegen.samples.FramePixels;
 import javafx.scene.paint.Color;
 
 /**
@@ -50,16 +49,13 @@ public class TerrainRenderer {
     }
 
     static void display(Canvas canvas, int width, int height, int[] pixels) {
-        WritableImage image = new WritableImage(width, height);
-        image.getPixelWriter().setPixels(0, 0, width, height, PixelFormat.getIntArgbInstance(), pixels, 0, width);
-        canvas.getGraphicsContext2D().drawImage(image, 0, 0);
+        new FramePixels(width, height, pixels).display(canvas);
     }
 
     /** Computes pixels on the render thread. Only a completed buffer is presented. */
     int[] render(MultiBiomeApp.RenderMode mode, int width, int height,
                          double startX, double startY, double scale) {
-        int[] pixels = new int[width * height];
-        int index = 0;
+        FramePixels frame = new FramePixels(width, height);
         for (int py = 0; py < height; py++) {
             if (Thread.currentThread().isInterrupted()) return null;
             double y = startY + py * scale;
@@ -76,13 +72,10 @@ public class TerrainRenderer {
                     case HILLS -> LayerType.HILLS.colorize(normalize(terrain.getHillsValue(x, y)));
                     case DETAIL -> LayerType.DETAIL.colorize(normalize(terrain.getDetailValue(x, y)));
                 };
-                int red = (int) Math.round(color.getRed() * 255);
-                int green = (int) Math.round(color.getGreen() * 255);
-                int blue = (int) Math.round(color.getBlue() * 255);
-                pixels[index++] = 0xff000000 | (red << 16) | (green << 8) | blue;
+                frame.set(px, py, color);
             }
         }
-        return pixels;
+        return frame.pixels();
     }
 
     private static double normalize(double value) {

@@ -78,8 +78,8 @@ public class SimplexNoiseGen implements NoiseGenerator {
         final float SQRT3 = 1.7320508075688772935274463415059f;
         final float G2 = (3 - SQRT3) / 6;
 
-        long cellX = (long) Math.floor(x);
-        long cellY = (long) Math.floor(y);
+        long cellX = floorCell(x);
+        long cellY = floorCell(y);
         int i = (int) cellX;
         int j = (int) cellY;
         float xi = (float) (x - cellX);
@@ -216,8 +216,8 @@ public class SimplexNoiseGen implements NoiseGenerator {
         final float SQRT3 = 1.7320508075688772935274463415059f;
         final float G2 = (3 - SQRT3) / 6;
 
-        long cellX = (long) Math.floor(x);
-        long cellY = (long) Math.floor(y);
+        long cellX = floorCell(x);
+        long cellY = floorCell(y);
         int i = (int) cellX;
         int j = (int) cellY;
         float xi = (float) (x - cellX);
@@ -315,9 +315,9 @@ public class SimplexNoiseGen implements NoiseGenerator {
 
     private float singleOpenSimplex2S3D(int seed, double x, double y, double z) {
         // 3D OpenSimplex2S case uses two offset rotated cube grids.
-        long cellX = (long) Math.floor(x);
-        long cellY = (long) Math.floor(y);
-        long cellZ = (long) Math.floor(z);
+        long cellX = floorCell(x);
+        long cellY = floorCell(y);
+        long cellZ = floorCell(z);
         int i = (int) cellX;
         int j = (int) cellY;
         int k = (int) cellZ;

@@ -14,9 +14,8 @@ import java.util.Random;
  *   <li>Procedural terrain at multiple scales</li>
  * </ul>
  *
- * <p>Based on the technique from Bridson et al. "Wavelet Noise" (2007).
- * The noise has finite support (band-limited) meaning it contains only
- * frequencies within a specific range, eliminating aliasing artifacts.
+ * <p>Uses the periodic analysis and reconstruction filters of Cook and DeRose,
+ * "Wavelet Noise" (2005), followed by quadratic B-spline reconstruction.
  *
  * <h2>Usage Example:</h2>
  * <pre>{@code
@@ -39,17 +38,16 @@ public class WaveletNoiseGen implements NoiseGenerator {
     private final int tileSize;
     private final int tileMask;
     private final float[] noiseTile;
-    private final float[] noiseTile3D;
+    private volatile float[] noiseTile3D;
+    private volatile WaveletNoiseGen alternate;
     private final int seed;
 
-    // Wavelet downsampling coefficients (B-spline wavelet)
-    private static final float[] DOWNSAMPLE_COEFFS = {
-        0.125f, 0.375f, 0.375f, 0.125f
-    };
-
-    // Wavelet upsampling coefficients
-    private static final float[] UPSAMPLE_COEFFS = {
-        0.5f, 1.0f, 0.5f
+    // Cook and DeRose's 32-tap analysis filter, centered between samples -1 and 0.
+    private static final float[] ANALYSIS = {
+        .000334f, -.001528f, .000410f, .003545f, -.000938f, -.008233f, .002172f, .019120f,
+        -.005040f, -.044412f, .011655f, .103311f, -.025936f, -.243780f, .033979f, .655340f,
+        .655340f, .033979f, -.243780f, -.025936f, .103311f, .011655f, -.044412f, -.005040f,
+        .019120f, .002172f, -.008233f, -.000938f, .003545f, .000410f, -.001528f, .000334f
     };
 
     /**
@@ -65,22 +63,21 @@ public class WaveletNoiseGen implements NoiseGenerator {
      * Create wavelet noise with specified tile size.
      *
      * <p>Larger tiles provide more detail but use more memory.
-     * Tile size must be a power of 2.
+     * Tile size must be a power of two from 2 to 2048. 3D sampling supports sizes up to 256.
      *
      * @param seed Random seed
      * @param tileSize Size of the noise tile (must be power of 2)
      */
     public WaveletNoiseGen(int seed, int tileSize) {
         // Ensure power of 2
-        if ((tileSize & (tileSize - 1)) != 0) {
-            throw new IllegalArgumentException("Tile size must be a power of 2");
+        if (tileSize < 2 || tileSize > 2048 || (tileSize & (tileSize - 1)) != 0) {
+            throw new IllegalArgumentException("Tile size must be a power of two from 2 to 2048");
         }
 
         this.seed = seed;
         this.tileSize = tileSize;
         this.tileMask = tileSize - 1;
-        this.noiseTile = generateWaveletNoiseTile2D(seed, tileSize);
-        this.noiseTile3D = generateWaveletNoiseTile3D(seed, tileSize);
+        this.noiseTile = generateTile(seed, 2);
     }
 
     /**
@@ -103,7 +100,7 @@ public class WaveletNoiseGen implements NoiseGenerator {
      * @return Noise value in range [-1, 1]
      */
     public float sample3D(float x, float y, float z) {
-        return evaluate3D(noiseTile3D, x, y, z);
+        return evaluate3D(tile3D(), x, y, z);
     }
 
     /**
@@ -115,7 +112,7 @@ public class WaveletNoiseGen implements NoiseGenerator {
      * @return Noise value in range [-1, 1]
      */
     public float sampleBand2D(float x, float y, int band) {
-        float scale = 1.0f / (1 << band);
+        float scale = Math.scalb(1.0f, -Math.max(0, band));
         return evaluate2D(noiseTile, x * scale, y * scale);
     }
 
@@ -129,8 +126,8 @@ public class WaveletNoiseGen implements NoiseGenerator {
      * @return Noise value in range [-1, 1]
      */
     public float sampleBand3D(float x, float y, float z, int band) {
-        float scale = 1.0f / (1 << band);
-        return evaluate3D(noiseTile3D, x * scale, y * scale, z * scale);
+        float scale = Math.scalb(1.0f, -Math.max(0, band));
+        return evaluate3D(tile3D(), x * scale, y * scale, z * scale);
     }
 
     /**
@@ -147,6 +144,7 @@ public class WaveletNoiseGen implements NoiseGenerator {
      * @return Noise value (approximately in range [-1, 1])
      */
     public float sampleFBm2D(float x, float y, int octaves, float lacunarity, float gain) {
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
         float value = 0f;
         float amplitude = 1f;
         float frequency = 1f;
@@ -154,7 +152,7 @@ public class WaveletNoiseGen implements NoiseGenerator {
 
         for (int i = 0; i < octaves; i++) {
             value += amplitude * sample2D(x * frequency, y * frequency);
-            maxValue += amplitude;
+            maxValue += Math.abs(amplitude);
             amplitude *= gain;
             frequency *= lacunarity;
         }
@@ -174,6 +172,7 @@ public class WaveletNoiseGen implements NoiseGenerator {
      * @return Noise value (approximately in range [-1, 1])
      */
     public float sampleFBm3D(float x, float y, float z, int octaves, float lacunarity, float gain) {
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
         float value = 0f;
         float amplitude = 1f;
         float frequency = 1f;
@@ -181,7 +180,7 @@ public class WaveletNoiseGen implements NoiseGenerator {
 
         for (int i = 0; i < octaves; i++) {
             value += amplitude * sample3D(x * frequency, y * frequency, z * frequency);
-            maxValue += amplitude;
+            maxValue += Math.abs(amplitude);
             amplitude *= gain;
             frequency *= lacunarity;
         }
@@ -207,27 +206,37 @@ public class WaveletNoiseGen implements NoiseGenerator {
 
     @Override
     public float single2D(int seed, float x, float y) {
-        // Add seed offset for variation
-        float offset = seedOffset(seed);
-        return sample2D(x + offset, y + offset);
+        return forSeed(seed).sample2D(x, y);
     }
 
     @Override
     public float single3D(int seed, float x, float y, float z) {
-        float offset = seedOffset(seed);
-        return sample3D(x + offset, y + offset, z + offset);
+        return forSeed(seed).sample3D(x, y, z);
     }
 
     @Override
     public float single4D(int seed, float x, float y, float z, float w) {
-        // 4D wavelet noise is very expensive - use 3D with w offset
-        float offset = seedOffset(seed);
-        return sample3D(x + offset + w * 0.7071f, y + offset + w * 0.7071f, z + offset);
+        return forSeed(seed).sample3D(x + w * 0.7071f, y + w * 0.7071f, z);
     }
 
-    private float seedOffset(int sampleSeed) {
-        // The tile is periodic. Reduce the exact half-integer phase before adding coordinates.
-        return Math.floorMod(sampleSeed * 2001L, 2L * tileSize) * 0.5f;
+    private WaveletNoiseGen forSeed(int requested) {
+        if (seed == requested) return this;
+        WaveletNoiseGen tile = alternate;
+        if (tile != null && tile.seed == requested) return tile;
+        synchronized (this) {
+            if (alternate == null || alternate.seed != requested) alternate = new WaveletNoiseGen(requested, tileSize);
+            return alternate;
+        }
+    }
+
+    private float[] tile3D() {
+        float[] tile = noiseTile3D;
+        if (tile != null) return tile;
+        if (tileSize > 256) throw new IllegalArgumentException("3D wavelet tiles support sizes up to 256");
+        synchronized (this) {
+            if (noiseTile3D == null) noiseTile3D = generateTile((long) seed + 12345, 3);
+            return noiseTile3D;
+        }
     }
 
     @Override
@@ -235,279 +244,46 @@ public class WaveletNoiseGen implements NoiseGenerator {
         return false; // True 4D not implemented, approximated via 3D
     }
 
-    // Private methods for wavelet noise generation
-
-    /**
-     * Generate a 2D wavelet noise tile.
-     */
-    private float[] generateWaveletNoiseTile2D(int seed, int size) {
-        Random random = new Random(seed);
-        float[] tile = new float[size * size];
-
-        // Generate white noise
-        for (int i = 0; i < tile.length; i++) {
-            tile[i] = random.nextFloat() * 2f - 1f;
-        }
-
-        // Apply wavelet transform to make band-limited
-        float[] temp = new float[size * size];
-        float[] downsampled = new float[(size / 2) * (size / 2)];
-        float[] upsampled = new float[size * size];
-
-        // Downsample
-        downsample2D(tile, downsampled, size, size / 2);
-
-        // Upsample
-        upsample2D(downsampled, upsampled, size / 2, size);
-
-        // Subtract to get band-limited noise
-        for (int i = 0; i < tile.length; i++) {
-            tile[i] = tile[i] - upsampled[i];
-        }
-
-        // Normalize
-        float maxAbs = 0f;
-        for (float v : tile) {
-            maxAbs = Math.max(maxAbs, Math.abs(v));
-        }
-        if (maxAbs > 0) {
-            for (int i = 0; i < tile.length; i++) {
-                tile[i] /= maxAbs;
+    private float[] generateTile(long tileSeed, int dimensions) {
+        int count = dimensions == 2 ? tileSize * tileSize : tileSize * tileSize * tileSize;
+        Random random = new Random(tileSeed);
+        float[] tile = new float[count];
+        for (int i = 0; i < count; i++) tile[i] = random.nextFloat() * 2 - 1;
+        float[] coarse = tile.clone();
+        float[] down = new float[tileSize / 2];
+        for (int axis = 0, stride = 1; axis < dimensions; axis++, stride *= tileSize) {
+            for (int start = 0; start < count; start += stride * tileSize) {
+                for (int offset = 0; offset < stride; offset++) {
+                    projectLine(coarse, start + offset, stride, down);
+                }
             }
         }
-
+        float peak = 0;
+        for (int i = 0; i < count; i++) {
+            tile[i] -= coarse[i];
+            peak = Math.max(peak, Math.abs(tile[i]));
+        }
+        if (peak > 0) {
+            for (int i = 0; i < count; i++) tile[i] /= peak;
+        }
         return tile;
     }
 
-    /**
-     * Generate a 3D wavelet noise tile.
-     */
-    private float[] generateWaveletNoiseTile3D(int seed, int size) {
-        Random random = new Random(seed + 12345);
-        float[] tile = new float[size * size * size];
-
-        // Generate white noise
-        for (int i = 0; i < tile.length; i++) {
-            tile[i] = random.nextFloat() * 2f - 1f;
-        }
-
-        // Apply wavelet transform to make band-limited
-        int halfSize = size / 2;
-        float[] downsampled = new float[halfSize * halfSize * halfSize];
-        float[] upsampled = new float[size * size * size];
-
-        // Downsample
-        downsample3D(tile, downsampled, size, halfSize);
-
-        // Upsample
-        upsample3D(downsampled, upsampled, halfSize, size);
-
-        // Subtract to get band-limited noise
-        for (int i = 0; i < tile.length; i++) {
-            tile[i] = tile[i] - upsampled[i];
-        }
-
-        // Normalize
-        float maxAbs = 0f;
-        for (float v : tile) {
-            maxAbs = Math.max(maxAbs, Math.abs(v));
-        }
-        if (maxAbs > 0) {
-            for (int i = 0; i < tile.length; i++) {
-                tile[i] /= maxAbs;
+    private void projectLine(float[] data, int start, int stride, float[] down) {
+        for (int i = 0; i < down.length; i++) {
+            float sum = 0;
+            for (int k = 0; k < ANALYSIS.length; k++) {
+                sum += ANALYSIS[k] * data[start + ((2 * i + k - 16) & tileMask) * stride];
             }
+            down[i] = sum;
         }
-
-        return tile;
-    }
-
-    /**
-     * Downsample a 2D array using wavelet coefficients.
-     */
-    private void downsample2D(float[] src, float[] dst, int srcSize, int dstSize) {
-        // Downsample rows
-        float[] temp = new float[srcSize * dstSize];
-        for (int y = 0; y < srcSize; y++) {
-            for (int x = 0; x < dstSize; x++) {
-                float sum = 0f;
-                int srcX = x * 2;
-                for (int k = 0; k < 4; k++) {
-                    int sx = (srcX + k - 1 + srcSize) % srcSize;
-                    sum += DOWNSAMPLE_COEFFS[k] * src[y * srcSize + sx];
-                }
-                temp[y * dstSize + x] = sum;
-            }
-        }
-
-        // Downsample columns
-        for (int x = 0; x < dstSize; x++) {
-            for (int y = 0; y < dstSize; y++) {
-                float sum = 0f;
-                int srcY = y * 2;
-                for (int k = 0; k < 4; k++) {
-                    int sy = (srcY + k - 1 + srcSize) % srcSize;
-                    sum += DOWNSAMPLE_COEFFS[k] * temp[sy * dstSize + x];
-                }
-                dst[y * dstSize + x] = sum;
-            }
+        for (int i = 0; i < down.length; i++) {
+            float left = down[i], right = down[(i + 1) & (down.length - 1)];
+            data[start + 2 * i * stride] = .75f * left + .25f * right;
+            data[start + (2 * i + 1) * stride] = .25f * left + .75f * right;
         }
     }
 
-    /**
-     * Upsample a 2D array using wavelet coefficients.
-     */
-    private void upsample2D(float[] src, float[] dst, int srcSize, int dstSize) {
-        // Upsample columns
-        float[] temp = new float[dstSize * srcSize];
-        for (int x = 0; x < srcSize; x++) {
-            for (int y = 0; y < dstSize; y++) {
-                int srcY = y / 2;
-                int phase = y % 2;
-                float sum = 0f;
-                for (int k = 0; k < 3; k++) {
-                    int sy = (srcY + k - 1 + srcSize) % srcSize;
-                    float coeff = (phase == 0) ? UPSAMPLE_COEFFS[k] : UPSAMPLE_COEFFS[2 - k];
-                    sum += coeff * src[sy * srcSize + x];
-                }
-                temp[y * srcSize + x] = sum;
-            }
-        }
-
-        // Upsample rows
-        for (int y = 0; y < dstSize; y++) {
-            for (int x = 0; x < dstSize; x++) {
-                int srcX = x / 2;
-                int phase = x % 2;
-                float sum = 0f;
-                for (int k = 0; k < 3; k++) {
-                    int sx = (srcX + k - 1 + srcSize) % srcSize;
-                    float coeff = (phase == 0) ? UPSAMPLE_COEFFS[k] : UPSAMPLE_COEFFS[2 - k];
-                    sum += coeff * temp[y * srcSize + sx];
-                }
-                dst[y * dstSize + x] = sum;
-            }
-        }
-    }
-
-    /**
-     * Downsample a 3D array using wavelet coefficients.
-     */
-    private void downsample3D(float[] src, float[] dst, int srcSize, int dstSize) {
-        int srcSize2 = srcSize * srcSize;
-        int dstSize2 = dstSize * dstSize;
-
-        // Downsample X
-        float[] temp1 = new float[dstSize * srcSize * srcSize];
-        for (int z = 0; z < srcSize; z++) {
-            for (int y = 0; y < srcSize; y++) {
-                for (int x = 0; x < dstSize; x++) {
-                    float sum = 0f;
-                    int srcX = x * 2;
-                    for (int k = 0; k < 4; k++) {
-                        int sx = (srcX + k - 1 + srcSize) % srcSize;
-                        sum += DOWNSAMPLE_COEFFS[k] * src[z * srcSize2 + y * srcSize + sx];
-                    }
-                    temp1[z * dstSize * srcSize + y * dstSize + x] = sum;
-                }
-            }
-        }
-
-        // Downsample Y
-        float[] temp2 = new float[dstSize * dstSize * srcSize];
-        for (int z = 0; z < srcSize; z++) {
-            for (int y = 0; y < dstSize; y++) {
-                for (int x = 0; x < dstSize; x++) {
-                    float sum = 0f;
-                    int srcY = y * 2;
-                    for (int k = 0; k < 4; k++) {
-                        int sy = (srcY + k - 1 + srcSize) % srcSize;
-                        sum += DOWNSAMPLE_COEFFS[k] * temp1[z * dstSize * srcSize + sy * dstSize + x];
-                    }
-                    temp2[z * dstSize2 + y * dstSize + x] = sum;
-                }
-            }
-        }
-
-        // Downsample Z
-        for (int z = 0; z < dstSize; z++) {
-            for (int y = 0; y < dstSize; y++) {
-                for (int x = 0; x < dstSize; x++) {
-                    float sum = 0f;
-                    int srcZ = z * 2;
-                    for (int k = 0; k < 4; k++) {
-                        int sz = (srcZ + k - 1 + srcSize) % srcSize;
-                        sum += DOWNSAMPLE_COEFFS[k] * temp2[sz * dstSize2 + y * dstSize + x];
-                    }
-                    dst[z * dstSize2 + y * dstSize + x] = sum;
-                }
-            }
-        }
-    }
-
-    /**
-     * Upsample a 3D array using wavelet coefficients.
-     */
-    private void upsample3D(float[] src, float[] dst, int srcSize, int dstSize) {
-        int srcSize2 = srcSize * srcSize;
-        int dstSize2 = dstSize * dstSize;
-
-        // Upsample Z
-        float[] temp1 = new float[dstSize * srcSize * srcSize];
-        for (int z = 0; z < dstSize; z++) {
-            for (int y = 0; y < srcSize; y++) {
-                for (int x = 0; x < srcSize; x++) {
-                    int srcZ = z / 2;
-                    int phase = z % 2;
-                    float sum = 0f;
-                    for (int k = 0; k < 3; k++) {
-                        int sz = (srcZ + k - 1 + srcSize) % srcSize;
-                        float coeff = (phase == 0) ? UPSAMPLE_COEFFS[k] : UPSAMPLE_COEFFS[2 - k];
-                        sum += coeff * src[sz * srcSize2 + y * srcSize + x];
-                    }
-                    temp1[z * srcSize2 + y * srcSize + x] = sum;
-                }
-            }
-        }
-
-        // Upsample Y
-        float[] temp2 = new float[dstSize * dstSize * srcSize];
-        for (int z = 0; z < dstSize; z++) {
-            for (int y = 0; y < dstSize; y++) {
-                for (int x = 0; x < srcSize; x++) {
-                    int srcY = y / 2;
-                    int phase = y % 2;
-                    float sum = 0f;
-                    for (int k = 0; k < 3; k++) {
-                        int sy = (srcY + k - 1 + srcSize) % srcSize;
-                        float coeff = (phase == 0) ? UPSAMPLE_COEFFS[k] : UPSAMPLE_COEFFS[2 - k];
-                        sum += coeff * temp1[z * srcSize2 + sy * srcSize + x];
-                    }
-                    temp2[z * dstSize * srcSize + y * srcSize + x] = sum;
-                }
-            }
-        }
-
-        // Upsample X
-        for (int z = 0; z < dstSize; z++) {
-            for (int y = 0; y < dstSize; y++) {
-                for (int x = 0; x < dstSize; x++) {
-                    int srcX = x / 2;
-                    int phase = x % 2;
-                    float sum = 0f;
-                    for (int k = 0; k < 3; k++) {
-                        int sx = (srcX + k - 1 + srcSize) % srcSize;
-                        float coeff = (phase == 0) ? UPSAMPLE_COEFFS[k] : UPSAMPLE_COEFFS[2 - k];
-                        sum += coeff * temp2[z * dstSize * srcSize + y * srcSize + sx];
-                    }
-                    dst[z * dstSize2 + y * dstSize + x] = sum;
-                }
-            }
-        }
-    }
-
-    /**
-     * Evaluate 2D noise at the given coordinates using tricubic interpolation.
-     */
     private float evaluate2D(float[] tile, float x, float y) {
         // Wrap to tile coordinates
         float tx = x - (float) Math.floor(x / tileSize) * tileSize;
@@ -519,13 +295,13 @@ public class WaveletNoiseGen implements NoiseGenerator {
         float fx = tx - ix;
         float fy = ty - iy;
 
-        // Cubic interpolation
+        // Quadratic B-spline reconstruction
         float result = 0f;
         for (int j = -1; j <= 2; j++) {
-            float cy = cubicWeight(fy - j);
+            float cy = splineWeight(fy - j);
             int py = (iy + j) & tileMask;
             for (int i = -1; i <= 2; i++) {
-                float cx = cubicWeight(fx - i);
+                float cx = splineWeight(fx - i);
                 int px = (ix + i) & tileMask;
                 result += tile[py * tileSize + px] * cx * cy;
             }
@@ -535,7 +311,7 @@ public class WaveletNoiseGen implements NoiseGenerator {
     }
 
     /**
-     * Evaluate 3D noise at the given coordinates using tricubic interpolation.
+     * Evaluate 3D noise at the given coordinates using quadratic B-spline reconstruction.
      */
     private float evaluate3D(float[] tile, float x, float y, float z) {
         // Wrap to tile coordinates
@@ -553,16 +329,16 @@ public class WaveletNoiseGen implements NoiseGenerator {
 
         int tileSize2 = tileSize * tileSize;
 
-        // Cubic interpolation
+        // Quadratic B-spline reconstruction
         float result = 0f;
         for (int k = -1; k <= 2; k++) {
-            float cz = cubicWeight(fz - k);
+            float cz = splineWeight(fz - k);
             int pz = (iz + k) & tileMask;
             for (int j = -1; j <= 2; j++) {
-                float cy = cubicWeight(fy - j);
+                float cy = splineWeight(fy - j);
                 int py = (iy + j) & tileMask;
                 for (int i = -1; i <= 2; i++) {
-                    float cx = cubicWeight(fx - i);
+                    float cx = splineWeight(fx - i);
                     int px = (ix + i) & tileMask;
                     result += tile[pz * tileSize2 + py * tileSize + px] * cx * cy * cz;
                 }
@@ -572,16 +348,12 @@ public class WaveletNoiseGen implements NoiseGenerator {
         return result;
     }
 
-    /**
-     * Cubic interpolation weight (Catmull-Rom spline).
-     */
-    private static float cubicWeight(float x) {
-        x = Math.abs(x);
-        if (x < 1f) {
-            return (1.5f * x - 2.5f) * x * x + 1f;
-        } else if (x < 2f) {
-            return ((-0.5f * x + 2.5f) * x - 4f) * x + 2f;
-        }
-        return 0f;
+    // Nonnegative quadratic B-spline weights sum to one, preserving the tile's bounds.
+    private static float splineWeight(float distance) {
+        float x = Math.abs(distance);
+        if (x < 0.5f) return 0.75f - x * x;
+        if (x >= 1.5f) return 0;
+        float t = 1.5f - x;
+        return 0.5f * t * t;
     }
 }

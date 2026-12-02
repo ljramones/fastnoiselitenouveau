@@ -90,8 +90,8 @@ public class CellularNoiseGen implements NoiseGenerator {
                         int hash = Hash(seed, xPrimed, yPrimed);
                         int idx = hash & (255 << 1);
 
-                        float vecX = (dx + offsetX) + RandVecs2D[idx] * cellularJitter;
-                        float vecY = (dy + offsetY) + RandVecs2D[idx | 1] * cellularJitter;
+                        float vecX = (dx + offsetX) + randomVector2D(idx) * cellularJitter;
+                        float vecY = (dy + offsetY) + randomVector2D(idx | 1) * cellularJitter;
 
                         float newDistance = vecX * vecX + vecY * vecY;
 
@@ -113,8 +113,8 @@ public class CellularNoiseGen implements NoiseGenerator {
                         int hash = Hash(seed, xPrimed, yPrimed);
                         int idx = hash & (255 << 1);
 
-                        float vecX = (dx + offsetX) + RandVecs2D[idx] * cellularJitter;
-                        float vecY = (dy + offsetY) + RandVecs2D[idx | 1] * cellularJitter;
+                        float vecX = (dx + offsetX) + randomVector2D(idx) * cellularJitter;
+                        float vecY = (dy + offsetY) + randomVector2D(idx | 1) * cellularJitter;
 
                         float newDistance = FastAbs(vecX) + FastAbs(vecY);
 
@@ -136,8 +136,8 @@ public class CellularNoiseGen implements NoiseGenerator {
                         int hash = Hash(seed, xPrimed, yPrimed);
                         int idx = hash & (255 << 1);
 
-                        float vecX = (dx + offsetX) + RandVecs2D[idx] * cellularJitter;
-                        float vecY = (dy + offsetY) + RandVecs2D[idx | 1] * cellularJitter;
+                        float vecX = (dx + offsetX) + randomVector2D(idx) * cellularJitter;
+                        float vecY = (dy + offsetY) + randomVector2D(idx | 1) * cellularJitter;
 
                         float newDistance = (FastAbs(vecX) + FastAbs(vecY)) + (vecX * vecX + vecY * vecY);
 
@@ -217,9 +217,9 @@ public class CellularNoiseGen implements NoiseGenerator {
                             int hash = Hash(seed, xPrimed, yPrimed, zPrimed);
                             int idx = hash & (255 << 2);
 
-                            float vecX = (dx + offsetX) + RandVecs3D[idx] * cellularJitter;
-                            float vecY = (dy + offsetY) + RandVecs3D[idx | 1] * cellularJitter;
-                            float vecZ = (dz + offsetZ) + RandVecs3D[idx | 2] * cellularJitter;
+                            float vecX = (dx + offsetX) + randomVector3D(idx) * cellularJitter;
+                            float vecY = (dy + offsetY) + randomVector3D(idx | 1) * cellularJitter;
+                            float vecZ = (dz + offsetZ) + randomVector3D(idx | 2) * cellularJitter;
 
                             float newDistance = vecX * vecX + vecY * vecY + vecZ * vecZ;
 
@@ -246,9 +246,9 @@ public class CellularNoiseGen implements NoiseGenerator {
                             int hash = Hash(seed, xPrimed, yPrimed, zPrimed);
                             int idx = hash & (255 << 2);
 
-                            float vecX = (dx + offsetX) + RandVecs3D[idx] * cellularJitter;
-                            float vecY = (dy + offsetY) + RandVecs3D[idx | 1] * cellularJitter;
-                            float vecZ = (dz + offsetZ) + RandVecs3D[idx | 2] * cellularJitter;
+                            float vecX = (dx + offsetX) + randomVector3D(idx) * cellularJitter;
+                            float vecY = (dy + offsetY) + randomVector3D(idx | 1) * cellularJitter;
+                            float vecZ = (dz + offsetZ) + randomVector3D(idx | 2) * cellularJitter;
 
                             float newDistance = FastAbs(vecX) + FastAbs(vecY) + FastAbs(vecZ);
 
@@ -275,9 +275,9 @@ public class CellularNoiseGen implements NoiseGenerator {
                             int hash = Hash(seed, xPrimed, yPrimed, zPrimed);
                             int idx = hash & (255 << 2);
 
-                            float vecX = (dx + offsetX) + RandVecs3D[idx] * cellularJitter;
-                            float vecY = (dy + offsetY) + RandVecs3D[idx | 1] * cellularJitter;
-                            float vecZ = (dz + offsetZ) + RandVecs3D[idx | 2] * cellularJitter;
+                            float vecX = (dx + offsetX) + randomVector3D(idx) * cellularJitter;
+                            float vecY = (dy + offsetY) + randomVector3D(idx | 1) * cellularJitter;
+                            float vecZ = (dz + offsetZ) + randomVector3D(idx | 2) * cellularJitter;
 
                             float newDistance = (FastAbs(vecX) + FastAbs(vecY) + FastAbs(vecZ)) + (vecX * vecX + vecY * vecY + vecZ * vecZ);
 

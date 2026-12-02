@@ -25,6 +25,11 @@ package com.cognitivedynamics.noisegen.graph;
  */
 public interface NoiseNode {
 
+    /** Evaluate this branch with the supplied offset added to the graph seed. */
+    default NoiseNode withSeedOffset(int offset) {
+        return new com.cognitivedynamics.noisegen.graph.nodes.modifier.SeedOffsetNode(this, offset);
+    }
+
     /**
      * Evaluate noise at a 2D coordinate.
      *

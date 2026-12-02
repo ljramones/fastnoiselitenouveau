@@ -37,4 +37,14 @@ public class Vector3 {
         this.y = y;
         this.z = z;
     }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Vector3 v && Float.compare(x, v.x) == 0 && Float.compare(y, v.y) == 0 && Float.compare(z, v.z) == 0;
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * (31 * Float.hashCode(x) + Float.hashCode(y)) + Float.hashCode(z);
+    }
 }

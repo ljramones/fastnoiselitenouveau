@@ -1,9 +1,8 @@
 package com.cognitivedynamics.noisegen.samples.caves;
 
 import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.image.PixelWriter;
-import javafx.scene.image.WritableImage;
+import com.cognitivedynamics.noisegen.samples.FramePixels;
+import java.util.concurrent.CancellationException;
 import javafx.scene.paint.Color;
 
 /**
@@ -29,25 +28,25 @@ public class CaveRenderer {
      */
     public void renderSlice(Canvas canvas, double startX, double startZ,
                             double scale, double depth, RenderMode mode) {
-        int width = (int) canvas.getWidth();
-        int height = (int) canvas.getHeight();
+        renderSlicePixels((int) canvas.getWidth(), (int) canvas.getHeight(), startX, startZ, scale, depth, mode).display(canvas);
+    }
 
-        WritableImage image = new WritableImage(width, height);
-        PixelWriter writer = image.getPixelWriter();
-
+    FramePixels renderSlicePixels(int width, int height, double startX, double startZ,
+                            double scale, double depth, RenderMode mode) {
+        FramePixels frame = new FramePixels(width, height);
         for (int py = 0; py < height; py++) {
+            if (Thread.currentThread().isInterrupted()) throw new CancellationException();
             double z = startZ + py * scale;
             for (int px = 0; px < width; px++) {
                 double x = startX + px * scale;
 
                 CaveGenerator.CaveData data = caves.sample(x, depth, z);
                 Color color = mode.toColor(data, depth);
-                writer.setColor(px, py, color);
+                frame.set(px, py, color);
             }
         }
 
-        GraphicsContext gc = canvas.getGraphicsContext2D();
-        gc.drawImage(image, 0, 0);
+        return frame;
     }
 
     /**
@@ -55,13 +54,14 @@ public class CaveRenderer {
      */
     public void renderCrossSection(Canvas canvas, double startX, double startY,
                                     double scale, double z, RenderMode mode) {
-        int width = (int) canvas.getWidth();
-        int height = (int) canvas.getHeight();
+        renderCrossSectionPixels((int) canvas.getWidth(), (int) canvas.getHeight(), startX, startY, scale, z, mode).display(canvas);
+    }
 
-        WritableImage image = new WritableImage(width, height);
-        PixelWriter writer = image.getPixelWriter();
-
+    FramePixels renderCrossSectionPixels(int width, int height, double startX, double startY,
+                                    double scale, double z, RenderMode mode) {
+        FramePixels frame = new FramePixels(width, height);
         for (int py = 0; py < height; py++) {
+            if (Thread.currentThread().isInterrupted()) throw new CancellationException();
             // Y axis: top of canvas = surface (y=0), bottom = deep underground
             double y = -py * scale;  // Negative because underground
             for (int px = 0; px < width; px++) {
@@ -69,12 +69,11 @@ public class CaveRenderer {
 
                 CaveGenerator.CaveData data = caves.sample(x, y, z);
                 Color color = mode.toColor(data, y);
-                writer.setColor(px, py, color);
+                frame.set(px, py, color);
             }
         }
 
-        GraphicsContext gc = canvas.getGraphicsContext2D();
-        gc.drawImage(image, 0, 0);
+        return frame;
     }
 
     /**

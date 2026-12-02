@@ -92,8 +92,7 @@ public class LODNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(float x, float y, float distance) {
-        int octaves = calculateOctaves(distance);
-        return noise.getNoiseWithOctaves(octaves, x, y);
+        return sampleBlended(distanceDetail(distance), x, y);
     }
 
     /**
@@ -106,8 +105,7 @@ public class LODNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(float x, float y, float z, float distance) {
-        int octaves = calculateOctaves(distance);
-        return noise.getNoiseWithOctaves(octaves, x, y, z);
+        return sampleBlended(distanceDetail(distance), x, y, z);
     }
 
     /**
@@ -121,8 +119,7 @@ public class LODNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(float x, float y, float z, float w, float distance) {
-        int octaves = calculateOctaves(distance);
-        return noise.getNoiseWithOctaves(octaves, x, y, z, w);
+        return sampleBlended(distanceDetail(distance), x, y, z, w);
     }
 
     /**
@@ -135,8 +132,7 @@ public class LODNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoiseByScale(float x, float y, float scale) {
-        int octaves = calculateOctavesByScale(scale);
-        return noise.getNoiseWithOctaves(octaves, x, y);
+        return sampleBlended(scaleDetail(scale), x, y);
     }
 
     /**
@@ -149,8 +145,34 @@ public class LODNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoiseByScale(float x, float y, float z, float scale) {
-        int octaves = calculateOctavesByScale(scale);
-        return noise.getNoiseWithOctaves(octaves, x, y, z);
+        return sampleBlended(scaleDetail(scale), x, y, z);
+    }
+
+    private float sampleBlended(float detail, float x, float y) {
+        int lower = (int) detail;
+        float a = noise.getNoiseWithOctaves(lower, x, y);
+        float fraction = detail - lower;
+        if (fraction == 0) return a;
+        float b = noise.getNoiseWithOctaves(lower + 1, x, y);
+        return a + fraction * (b - a);
+    }
+
+    private float sampleBlended(float detail, float x, float y, float z) {
+        int lower = (int) detail;
+        float a = noise.getNoiseWithOctaves(lower, x, y, z);
+        float fraction = detail - lower;
+        if (fraction == 0) return a;
+        float b = noise.getNoiseWithOctaves(lower + 1, x, y, z);
+        return a + fraction * (b - a);
+    }
+
+    private float sampleBlended(float detail, float x, float y, float z, float w) {
+        int lower = (int) detail;
+        float a = noise.getNoiseWithOctaves(lower, x, y, z, w);
+        float fraction = detail - lower;
+        if (fraction == 0) return a;
+        float b = noise.getNoiseWithOctaves(lower + 1, x, y, z, w);
+        return a + fraction * (b - a);
     }
 
     /**
@@ -186,17 +208,12 @@ public class LODNoise {
      * @return Number of octaves to use
      */
     public int calculateOctaves(float distance) {
-        if (distance <= nearDistance) {
-            return maxOctaves;
-        }
-        if (distance >= farDistance) {
-            return minOctaves;
-        }
+        return Math.round(distanceDetail(distance));
+    }
 
-        // Linear interpolation between near and far
-        float t = (distance - nearDistance) / (farDistance - nearDistance);
-        int octaves = Math.round(maxOctaves - t * (maxOctaves - minOctaves));
-        return clampOctaves(octaves);
+    private float distanceDetail(float distance) {
+        float t = Math.clamp((distance - nearDistance) / (farDistance - nearDistance), 0f, 1f);
+        return maxOctaves - t * (maxOctaves - minOctaves);
     }
 
     /**
@@ -207,18 +224,12 @@ public class LODNoise {
      * @return Number of octaves to use
      */
     public int calculateOctavesByScale(float scale) {
-        if (scale <= 0) {
-            return minOctaves;
-        }
-        if (scale >= 1.0f) {
-            return maxOctaves;
-        }
+        return Math.round(scaleDetail(scale));
+    }
 
-        // Each halving of scale removes one octave
-        // log2(scale) gives us how many halvings
-        float log2Scale = (float) (Math.log(scale) / Math.log(2));
-        int reduction = (int) Math.ceil(-log2Scale);
-        return clampOctaves(maxOctaves - reduction);
+    private float scaleDetail(float scale) {
+        if (scale <= 0) return minOctaves;
+        return Math.clamp(maxOctaves + (float) (Math.log(scale) / Math.log(2)), minOctaves, maxOctaves);
     }
 
     /**

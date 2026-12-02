@@ -60,12 +60,13 @@ public class SparseConvolutionNoise {
      * Create sparse convolution noise with specified parameters.
      *
      * @param seed Random seed
-     * @param density Impulses per unit area (0.1 = sparse, 0.5 = dense)
+     * @param density Mean impulses per unit cell, from 0 to 64
      * @param kernelRadius Influence radius of each impulse
      * @throws IllegalArgumentException if the radius is nonfinite, nonpositive,
      *         or its ceiling reaches {@link Integer#MAX_VALUE}
      */
     public SparseConvolutionNoise(int seed, float density, float kernelRadius) {
+        if (!(density >= 0 && density <= 64)) throw new IllegalArgumentException("Density must be between 0 and 64");
         double roundedRadius = Math.ceil(kernelRadius);
         // The inclusive cell loops must be able to increment past their upper bound.
         if (!(roundedRadius >= 1 && roundedRadius < Integer.MAX_VALUE)) {
@@ -112,6 +113,9 @@ public class SparseConvolutionNoise {
      * @return Noise value in range approximately [-1, 1]
      */
     public float getFBm(float x, float y, int octaves, float lacunarity, float gain) {
+        if (octaves < 1 || !Float.isFinite(lacunarity) || !Float.isFinite(gain)) {
+            throw new IllegalArgumentException("Octaves must be positive and lacunarity and gain finite");
+        }
         float value = 0f;
         float amplitude = 1f;
         float frequency = 1f;
@@ -119,7 +123,7 @@ public class SparseConvolutionNoise {
 
         for (int i = 0; i < octaves; i++) {
             value += amplitude * sample2D(x * frequency, y * frequency);
-            maxValue += amplitude;
+            maxValue += Math.abs(amplitude);
             amplitude *= gain;
             frequency *= lacunarity;
         }
@@ -139,6 +143,9 @@ public class SparseConvolutionNoise {
      * @return Noise value in range approximately [-1, 1]
      */
     public float getFBm(float x, float y, float z, int octaves, float lacunarity, float gain) {
+        if (octaves < 1 || !Float.isFinite(lacunarity) || !Float.isFinite(gain)) {
+            throw new IllegalArgumentException("Octaves must be positive and lacunarity and gain finite");
+        }
         float value = 0f;
         float amplitude = 1f;
         float frequency = 1f;
@@ -146,7 +153,7 @@ public class SparseConvolutionNoise {
 
         for (int i = 0; i < octaves; i++) {
             value += amplitude * sample3D(x * frequency, y * frequency, z * frequency);
-            maxValue += amplitude;
+            maxValue += Math.abs(amplitude);
             amplitude *= gain;
             frequency *= lacunarity;
         }
@@ -185,7 +192,8 @@ public class SparseConvolutionNoise {
                 sum += evaluateCell2D(localX - dx, localY - dy, hashX, hashY);
             }
         }
-        return sum * 0.5f;
+        float value = sum * 0.5f;
+        return value / (1 + Math.abs(value));
     }
 
     private float sample3D(double x, double y, double z) {
@@ -207,7 +215,8 @@ public class SparseConvolutionNoise {
                 }
             }
         }
-        return sum * 0.3f;
+        float value = sum * 0.3f;
+        return value / (1 + Math.abs(value));
     }
 
     private float evaluateCell2D(float x, float y, int cellX, int cellY) {
@@ -254,23 +263,18 @@ public class SparseConvolutionNoise {
     }
 
     /**
-     * Approximate Poisson-distributed count based on hash.
+     * Invert the Poisson CDF at a uniform variate derived from the cell hash.
      */
     private int poissonCount(int hash, float mean) {
-        // Simple approximation: use hash to sample from Poisson-like distribution
-        float u = hashToFloat(hash);
-
-        // Inverse CDF of Poisson (approximation)
+        double u = ((hash & 0x7fffffff) + 0.5) * 0x1p-31;
         int count = 0;
-        float p = (float) Math.exp(-mean);
-        float cdf = p;
-
-        while (u > cdf && count < 10) {
+        double p = Math.exp(-mean);
+        double cdf = p;
+        while (u > cdf) {
             count++;
-            p *= mean / count;
+            p *= (double) mean / count;
             cdf += p;
         }
-
         return count;
     }
 

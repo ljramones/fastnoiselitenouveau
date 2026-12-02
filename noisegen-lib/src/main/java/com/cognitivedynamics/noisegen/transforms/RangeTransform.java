@@ -40,6 +40,10 @@ public class RangeTransform implements NoiseTransform {
      * @param outputMax The maximum output value
      */
     public RangeTransform(float inputMin, float inputMax, float outputMin, float outputMax) {
+        if (inputMin == inputMax || !Float.isFinite(inputMin) || !Float.isFinite(inputMax)
+                || !Float.isFinite(outputMin) || !Float.isFinite(outputMax)) {
+            throw new IllegalArgumentException("Expected finite ranges with distinct input endpoints");
+        }
         this.inputMin = inputMin;
         this.inputMax = inputMax;
         this.outputMin = outputMin;

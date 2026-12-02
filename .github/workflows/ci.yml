@@ -17,10 +17,31 @@ jobs:
           java-version-file: .java-version
           cache: maven
       - name: Verify all Maven modules
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: mvn --show-version --batch-mode --no-transfer-progress verify
       - name: Check launcher dependency resolution from a clean Maven repository
         run: |
           for launcher in run-preview.sh run-samples.sh; do
             "./$launcher" --batch-mode --no-transfer-progress \
               "-Dmaven.repo.local=$RUNNER_TEMP/$launcher-m2" -Djavafx.skip=true
           done
+      - name: Verify the release reactor without publishing
+        run: mvn --batch-mode --no-transfer-progress -Prelease -Dgpg.skip verify
+      - name: Compile a JPMS consumer
+        run: |
+          work="$RUNNER_TEMP/consumer"
+          mkdir -p "$work/classes"
+          main_jar=$(find noisegen-lib/target -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar')
+          cp "$main_jar" "$work/renamed.jar"
+          cd "$work"
+          echo 'module consumer { requires fastnoiselitenouveau; }' > module-info.java
+          cat > Consumer.java <<'JAVA'
+          package example;
+          import com.cognitivedynamics.noisegen.FastNoiseLite;
+          public class Consumer {
+              public static void main(String[] args) {
+                  if (!Float.isFinite(new FastNoiseLite().GetNoise(1, 2))) throw new AssertionError();
+              }
+          }
+          JAVA
+          javac --release 25 -d classes --module-path renamed.jar module-info.java Consumer.java
+          java --module-path classes:renamed.jar -m consumer/example.Consumer

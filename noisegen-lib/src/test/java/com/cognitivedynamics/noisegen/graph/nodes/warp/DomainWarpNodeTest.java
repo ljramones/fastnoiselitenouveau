@@ -66,29 +66,19 @@ class DomainWarpNodeTest {
         }
 
         @Test
-        @DisplayName("larger amplitude should increase distortion")
-        void largerAmplitudeShouldIncreaseDistortion() {
+        @DisplayName("amplitude scales the displacement on each axis")
+        void amplitudeScalesDisplacement() {
             NoiseNode source = graph.simplex();
             NoiseNode warpSource = graph.simplex().scale(0.3);
 
-            DomainWarpNode warpSmall = new DomainWarpNode(source, warpSource, 1.0);
-            DomainWarpNode warpLarge = new DomainWarpNode(source, warpSource, 20.0);
-
-            // Measure how different the warped output is from unwarped
-            double smallDiff = 0;
-            double largeDiff = 0;
-            int n = 100;
-
-            for (int i = 0; i < n; i++) {
-                double x = i * 0.1;
-                double y = i * 0.15;
-                double orig = source.evaluate2D(SEED, x, y);
-                smallDiff += Math.abs(warpSmall.evaluate2D(SEED, x, y) - orig);
-                largeDiff += Math.abs(warpLarge.evaluate2D(SEED, x, y) - orig);
+            double x = 12.5, y = -23.75;
+            double dx = warpSource.evaluate2D(SEED + 1, x, y);
+            double dy = warpSource.evaluate2D(SEED + 2, x, y);
+            for (double amplitude : new double[]{1.0, 20.0}) {
+                DomainWarpNode warped = new DomainWarpNode(source, warpSource, amplitude);
+                assertEquals(source.evaluate2D(SEED, x + amplitude * dx, y + amplitude * dy),
+                    warped.evaluate2D(SEED, x, y));
             }
-
-            assertTrue(largeDiff > smallDiff,
-                "Larger amplitude should create more distortion");
         }
     }
 

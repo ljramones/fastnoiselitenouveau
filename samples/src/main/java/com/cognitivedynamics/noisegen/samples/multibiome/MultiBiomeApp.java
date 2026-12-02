@@ -1,7 +1,7 @@
 package com.cognitivedynamics.noisegen.samples.multibiome;
 
 import javafx.application.Application;
-import javafx.application.Platform;
+import com.cognitivedynamics.noisegen.samples.RenderWorker;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -11,9 +11,6 @@ import javafx.scene.layout.*;
 import javafx.stage.Stage;
 
 import java.util.Random;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 /**
  * JavaFX application demonstrating multi-biome terrain generation
@@ -28,6 +25,7 @@ import java.util.concurrent.Future;
  * </ul>
  */
 public class MultiBiomeApp extends Application {
+    private final RenderWorker worker = new RenderWorker();
 
     private static final int CANVAS_WIDTH = 800;
     private static final int CANVAS_HEIGHT = 600;
@@ -35,9 +33,6 @@ public class MultiBiomeApp extends Application {
     private Canvas canvas;
     private MultiBiomeTerrain terrain;
     private TerrainRenderer renderer;
-    private ExecutorService renderExecutor;
-    private Future<?> currentRender;
-    private long generation;
 
     // View state
     private double viewX = 0;
@@ -59,12 +54,6 @@ public class MultiBiomeApp extends Application {
 
     @Override
     public void start(Stage primaryStage) {
-        renderExecutor = Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "TerrainRenderer");
-            t.setDaemon(true);
-            return t;
-        });
-
         // Initialize with default terrain
         terrain = new MultiBiomeTerrain(1337);
         renderer = new TerrainRenderer(terrain);
@@ -337,31 +326,24 @@ public class MultiBiomeApp extends Application {
         progressIndicator.setVisible(true);
         statusLabel.setText("Rendering...");
 
-        if (currentRender != null) currentRender.cancel(true);
-        long id = ++generation;
         TerrainRenderer current = renderer;
         RenderMode mode = renderMode;
         double x = viewX, y = viewY, scale = viewScale;
         int width = (int) canvas.getWidth(), height = (int) canvas.getHeight();
-        currentRender = renderExecutor.submit(() -> {
-            long start = System.nanoTime();
-            int[] pixels = current.render(mode, width, height, x, y, scale);
-            if (pixels == null) return;
-            Platform.runLater(() -> {
-                if (id != generation) return;
-                TerrainRenderer.display(canvas, width, height, pixels);
-                long elapsed = (System.nanoTime() - start) / 1_000_000;
-                statusLabel.setText(String.format("Rendered in %d ms", elapsed));
-                progressIndicator.setVisible(false);
-            });
+        long start = System.nanoTime();
+        worker.submit(() -> current.render(mode, width, height, x, y, scale), pixels -> {
+            TerrainRenderer.display(canvas, width, height, pixels);
+            statusLabel.setText(String.format("Rendered in %d ms", (System.nanoTime() - start) / 1_000_000));
+            progressIndicator.setVisible(false);
+        }, error -> {
+            progressIndicator.setVisible(false);
+            statusLabel.setText("Render failed: " + error.getMessage());
         });
     }
 
     @Override
     public void stop() {
-        generation++;
-        if (currentRender != null) currentRender.cancel(true);
-        renderExecutor.shutdownNow();
+        worker.close();
     }
 
     /**

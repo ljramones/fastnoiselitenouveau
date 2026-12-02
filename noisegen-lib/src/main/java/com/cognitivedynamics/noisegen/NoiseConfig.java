@@ -145,6 +145,7 @@ public class NoiseConfig {
     }
 
     public void setFrequency(float frequency) {
+        if (!Float.isFinite(frequency)) throw new IllegalArgumentException("Invalid frequency: " + frequency);
         this.frequency = frequency;
     }
 
@@ -164,15 +165,18 @@ public class NoiseConfig {
     }
 
     public void setOctaves(int octaves) {
+        if (octaves < 1) throw new IllegalArgumentException("Invalid octaves: " + octaves);
         this.octaves = octaves;
         fractalBounding = calculateFractalBounding(octaves);
     }
 
     public void setLacunarity(float lacunarity) {
+        if (!Float.isFinite(lacunarity)) throw new IllegalArgumentException("Invalid lacunarity: " + lacunarity);
         this.lacunarity = lacunarity;
     }
 
     public void setGain(float gain) {
+        if (!Float.isFinite(gain)) throw new IllegalArgumentException("Invalid gain: " + gain);
         this.gain = gain;
         fractalBounding = calculateFractalBounding(octaves);
     }

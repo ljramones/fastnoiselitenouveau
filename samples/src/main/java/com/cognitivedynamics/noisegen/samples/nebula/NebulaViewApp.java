@@ -2,6 +2,7 @@ package com.cognitivedynamics.noisegen.samples.nebula;
 
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
+import com.cognitivedynamics.noisegen.samples.RenderWorker;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -25,6 +26,7 @@ import java.util.Random;
  * </ul>
  */
 public class NebulaViewApp extends Application {
+    private final RenderWorker worker = new RenderWorker();
 
     private static final int CANVAS_WIDTH = 800;
     private static final int CANVAS_HEIGHT = 600;
@@ -325,11 +327,10 @@ public class NebulaViewApp extends Application {
                 // Update time
                 time += deltaSeconds * animationSpeed;
 
-                // Render
-                renderFrame();
+                // Keep displaying completed frames when rendering takes several ticks.
+                if (!worker.busy()) renderFrame();
 
                 // Update FPS
-                frameCount++;
                 double elapsed = (now - fpsStartTime) / 1_000_000_000.0;
                 if (elapsed >= 1.0) {
                     fpsLabel.setText(String.format("FPS: %d", frameCount));
@@ -360,12 +361,20 @@ public class NebulaViewApp extends Application {
 
     private void renderFrame() {
         long start = System.currentTimeMillis();
-        renderer.render(canvas, viewX, viewY, viewScale, time, colorMode);
-        long elapsed = System.currentTimeMillis() - start;
-
-        if (!isAnimating) {
-            statusLabel.setText(String.format("Rendered in %d ms | Scale: %.2f", elapsed, viewScale));
-        }
+        NebulaRenderer current = renderer;
+        double x = viewX, y = viewY, scale = viewScale, frameTime = time;
+        var mode = colorMode;
+        int width = (int) canvas.getWidth(), height = (int) canvas.getHeight();
+        worker.submit(() -> current.renderPixels(width, height, x, y, scale, frameTime, mode),
+            frame -> {
+                frame.display(canvas);
+                if (isAnimating) {
+                    frameCount++;
+                } else {
+                    statusLabel.setText(String.format("Rendered in %d ms | Scale: %.2f",
+                        System.currentTimeMillis() - start, scale));
+                }
+            }, error -> statusLabel.setText("Render failed: " + error.getMessage()));
     }
 
     private void regenerateNebula() {
@@ -394,6 +403,7 @@ public class NebulaViewApp extends Application {
 
     @Override
     public void stop() {
+        worker.close();
         if (animationTimer != null) {
             animationTimer.stop();
         }

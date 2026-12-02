@@ -34,7 +34,7 @@ class PerlinNoiseGenTest {
                     float value = perlinGen.single2D(seed, x * 0.01f, y * 0.01f);
                     assertFalse(Float.isNaN(value),
                         String.format("NaN at (%d, %d)", x, y));
-                    assertTrue(value >= -1.5f && value <= 1.5f,
+                    assertTrue(value >= -1.0f && value <= 1.0f,
                         String.format("Value %.4f out of range at (%d, %d)", value, x, y));
                 }
             }
@@ -117,7 +117,7 @@ class PerlinNoiseGenTest {
                         float value = perlinGen.single3D(seed, x * 0.01f, y * 0.01f, z * 0.01f);
                         assertFalse(Float.isNaN(value),
                             String.format("NaN at (%d, %d, %d)", x, y, z));
-                        assertTrue(value >= -1.5f && value <= 1.5f,
+                        assertTrue(value >= -1.0f && value <= 1.0f,
                             String.format("Value %.4f out of range at (%d, %d, %d)",
                                 value, x, y, z));
                     }
@@ -295,7 +295,7 @@ class PerlinNoiseGenTest {
         void noiseShouldUseFullRange() {
             int seed = 1337;
             float min = Float.MAX_VALUE;
-            float max = Float.MIN_VALUE;
+            float max = Float.NEGATIVE_INFINITY;
 
             for (int i = 0; i < 1000; i++) {
                 float value = perlinGen.single2D(seed, i * 0.1f, i * 0.15f);

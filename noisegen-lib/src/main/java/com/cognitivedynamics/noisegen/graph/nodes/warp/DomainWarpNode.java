@@ -71,19 +71,17 @@ public final class DomainWarpNode implements NoiseNode {
 
     @Override
     public double evaluate2D(int seed, double x, double y) {
-        // Sample warp noise at offset positions to get independent x/y warps
-        double warpX = warpSource.evaluate2D(seed, x, y) * amplitude;
-        double warpY = warpSource.evaluate2D(seed, x + 100, y + 100) * amplitude;
+        double warpX = warpSource.evaluate2D(seed + 1, x, y) * amplitude;
+        double warpY = warpSource.evaluate2D(seed + 2, x, y) * amplitude;
 
         return source.evaluate2D(seed, x + warpX, y + warpY);
     }
 
     @Override
     public double evaluate3D(int seed, double x, double y, double z) {
-        // Sample warp noise at offset positions to get independent x/y/z warps
-        double warpX = warpSource.evaluate3D(seed, x, y, z) * amplitude;
-        double warpY = warpSource.evaluate3D(seed, x + 100, y + 100, z + 100) * amplitude;
-        double warpZ = warpSource.evaluate3D(seed, x + 200, y + 200, z + 200) * amplitude;
+        double warpX = warpSource.evaluate3D(seed + 1, x, y, z) * amplitude;
+        double warpY = warpSource.evaluate3D(seed + 2, x, y, z) * amplitude;
+        double warpZ = warpSource.evaluate3D(seed + 3, x, y, z) * amplitude;
 
         return source.evaluate3D(seed, x + warpX, y + warpY, z + warpZ);
     }
@@ -94,11 +92,10 @@ public final class DomainWarpNode implements NoiseNode {
             throw new UnsupportedOperationException("4D noise not supported by " + getNodeType());
         }
 
-        // Sample warp noise at offset positions to get independent x/y/z/w warps
-        double warpX = warpSource.evaluate4D(seed, x, y, z, w) * amplitude;
-        double warpY = warpSource.evaluate4D(seed, x + 100, y + 100, z + 100, w + 100) * amplitude;
-        double warpZ = warpSource.evaluate4D(seed, x + 200, y + 200, z + 200, w + 200) * amplitude;
-        double warpW = warpSource.evaluate4D(seed, x + 300, y + 300, z + 300, w + 300) * amplitude;
+        double warpX = warpSource.evaluate4D(seed + 1, x, y, z, w) * amplitude;
+        double warpY = warpSource.evaluate4D(seed + 2, x, y, z, w) * amplitude;
+        double warpZ = warpSource.evaluate4D(seed + 3, x, y, z, w) * amplitude;
+        double warpW = warpSource.evaluate4D(seed + 4, x, y, z, w) * amplitude;
 
         return source.evaluate4D(seed, x + warpX, y + warpY, z + warpZ, w + warpW);
     }

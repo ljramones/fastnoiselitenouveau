@@ -50,6 +50,9 @@ public abstract class FractalNode implements NoiseNode {
         if (octaves < 1) {
             throw new IllegalArgumentException("Octaves must be at least 1");
         }
+        if (!Double.isFinite(lacunarity) || !Double.isFinite(gain)) {
+            throw new IllegalArgumentException("Lacunarity and gain must be finite");
+        }
         this.source = source;
         this.octaves = octaves;
         this.lacunarity = lacunarity;
@@ -62,11 +65,12 @@ public abstract class FractalNode implements NoiseNode {
      * This ensures the output stays roughly in [-1, 1] range.
      */
     protected static double calculateFractalBounding(int octaves, double gain) {
-        double amp = gain;
+        double magnitude = Math.abs(gain);
+        double amp = magnitude;
         double ampFractal = 1.0;
         for (int i = 1; i < octaves; i++) {
             ampFractal += amp;
-            amp *= gain;
+            amp *= magnitude;
         }
         return 1.0 / ampFractal;
     }

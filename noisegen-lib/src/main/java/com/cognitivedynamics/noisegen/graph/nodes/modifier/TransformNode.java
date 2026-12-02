@@ -2,6 +2,7 @@ package com.cognitivedynamics.noisegen.graph.nodes.modifier;
 
 import com.cognitivedynamics.noisegen.graph.NoiseNode;
 import com.cognitivedynamics.noisegen.transforms.NoiseTransform;
+import com.cognitivedynamics.noisegen.transforms.ChainedTransform;
 
 /**
  * Modifier node that applies a NoiseTransform to the source output.
@@ -26,7 +27,7 @@ public final class TransformNode extends ModifierNode {
         if (transform == null) {
             throw new IllegalArgumentException("Transform cannot be null");
         }
-        this.transform = transform;
+        this.transform = transform instanceof ChainedTransform chain ? chain.snapshot() : transform;
     }
 
     /**

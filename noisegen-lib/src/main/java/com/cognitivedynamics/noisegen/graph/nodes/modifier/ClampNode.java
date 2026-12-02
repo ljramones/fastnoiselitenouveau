@@ -23,7 +23,7 @@ public final class ClampNode extends ModifierNode {
      */
     public ClampNode(NoiseNode source, double min, double max) {
         super(source);
-        if (min > max) {
+        if (!(min <= max)) {
             throw new IllegalArgumentException("min (" + min + ") must be <= max (" + max + ")");
         }
         this.min = min;

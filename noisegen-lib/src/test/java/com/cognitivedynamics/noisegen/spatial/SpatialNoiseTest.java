@@ -36,11 +36,11 @@ class SpatialNoiseTest {
             assertArrayEquals(new long[] {cx, cy}, chunks.getChunkCoordsLong(x, y));
             assertArrayEquals(new long[] {cx, cy, -1}, chunks.getChunkCoordsLong(x, y, -2));
             assertArrayEquals(new long[] {cx, cy, -1, 2}, chunks.getChunkCoordsLong(x, y, -2, 2003));
-            assertEquals(baseNoise.getNoiseWithSeed(chunks.getChunkSeed(cx, cy), 10, 11),
+            assertEquals(baseNoise.getNoiseWithSeed(chunks.getBaseSeed(), x, y),
                     chunks.getNoise(x, y));
-            assertEquals(baseNoise.getNoiseWithSeed(chunks.getChunkSeed(cx, cy, -1), 10, 11, 998),
+            assertEquals(baseNoise.getNoiseWithSeed(chunks.getBaseSeed(), x, y, -2),
                     chunks.getNoise(x, y, -2));
-            assertEquals(baseNoise.getNoiseWithSeed(chunks.getChunkSeed(cx, cy, -1, 2), 10, 11, 998, 3),
+            assertEquals(baseNoise.getNoiseWithSeed(chunks.getBaseSeed(), x, y, -2, 2003),
                     chunks.getNoise(x, y, -2, 2003));
         }
 

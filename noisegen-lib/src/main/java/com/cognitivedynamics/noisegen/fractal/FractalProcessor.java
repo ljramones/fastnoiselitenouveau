@@ -31,7 +31,7 @@ import static com.cognitivedynamics.noisegen.NoiseUtils.*;
 
 /**
  * Fractal noise processor that combines multiple octaves of noise.
- * Supports FBm (Fractional Brownian motion), Ridged, and PingPong fractal types.
+ * Supports FBm (Fractional Brownian motion), Ridged, PingPong, Billow and HybridMulti.
  */
 public class FractalProcessor {
 
@@ -88,8 +88,7 @@ public class FractalProcessor {
     }
 
     public float sample2D(FractalType type, int seed, int octaves, double x, double y) {
-        return accumulate(type, seed, octaves, true,
-                (octaveSeed, scale) -> generator.single2D(octaveSeed, x * scale, y * scale));
+        return accumulate(type, seed, octaves, 2, x, y, 0, 0);
     }
 
     public float sample3D(FractalType type, int seed, double x, double y, double z) {
@@ -97,8 +96,7 @@ public class FractalProcessor {
     }
 
     public float sample3D(FractalType type, int seed, int octaves, double x, double y, double z) {
-        return accumulate(type, seed, octaves, false,
-                (octaveSeed, scale) -> generator.single3D(octaveSeed, x * scale, y * scale, z * scale));
+        return accumulate(type, seed, octaves, 3, x, y, z, 0);
     }
 
     public float sample4D(FractalType type, int seed, double x, double y, double z, double w) {
@@ -106,24 +104,28 @@ public class FractalProcessor {
     }
 
     public float sample4D(FractalType type, int seed, int octaves, double x, double y, double z, double w) {
-        return accumulate(type, seed, octaves, false,
-                (octaveSeed, scale) -> generator.single4D(octaveSeed, x * scale, y * scale, z * scale, w * scale));
+        return accumulate(type, seed, octaves, 4, x, y, z, w);
     }
 
-    @FunctionalInterface
-    private interface Octave {
-        float sample(int seed, double scale);
+    private float octave(int dimensions, int seed, double x, double y, double z, double w, double scale) {
+        return switch (dimensions) {
+            case 2 -> generator.single2D(seed, x * scale, y * scale);
+            case 3 -> generator.single3D(seed, x * scale, y * scale, z * scale);
+            default -> generator.single4D(seed, x * scale, y * scale, z * scale, w * scale);
+        };
     }
 
-    private float accumulate(FractalType type, int seed, int octaves, boolean clampFBmWeight, Octave octave) {
+    private float accumulate(FractalType type, int seed, int octaves, int dimensions,
+                             double x, double y, double z, double w) {
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
         if (type == FractalType.HybridMulti) {
-            float sum = octave.sample(seed++, 1) + 1;
+            float sum = octave(dimensions, seed++, x, y, z, w, 1) + 1;
             float weight = sum;
             float amplitude = config.getGain();
             double scale = config.getLacunarity();
             for (int i = 1; i < octaves; i++) {
                 weight = Math.min(weight, 1f);
-                float signal = (octave.sample(seed++, scale) + 1) * amplitude;
+                float signal = (octave(dimensions, seed++, x, y, z, w, scale) + 1) * amplitude;
                 sum += weight * signal;
                 weight *= signal;
                 amplitude *= config.getGain();
@@ -136,10 +138,10 @@ public class FractalProcessor {
         float amplitude = config.getFractalBounding(octaves);
         double scale = 1;
         for (int i = 0; i < octaves; i++) {
-            float value = octave.sample(seed++, scale);
+            float value = octave(dimensions, seed++, x, y, z, w, scale);
             float weight;
             switch (type) {
-                case FBm -> weight = (clampFBmWeight ? Math.min(value + 1, 2) : value + 1) * 0.5f;
+                case FBm -> weight = (dimensions == 2 ? Math.min(value + 1, 2) : value + 1) * 0.5f;
                 case Ridged -> {
                     weight = 1 - Math.abs(value);
                     value = 1 - 2 * Math.abs(value);

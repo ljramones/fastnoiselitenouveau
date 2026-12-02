@@ -32,7 +32,7 @@ mvn -pl noisegen-lib -am install -DskipTests
 mvn -pl preview-tool javafx:run
 ```
 
-The project requires JDK 25. Maven supplies JavaFX 25 for the preview tool and samples.
+Building and running the library, preview tool and samples requires JDK 25. Maven checks the JDK version and supplies JavaFX 25 for the two applications.
 
 ### UI Overview
 
@@ -187,10 +187,10 @@ Planned features for future releases:
 
 Run benchmarks with:
 ```bash
-mvn compile test-compile exec:java
+mvn -pl noisegen-lib test-compile exec:java
 ```
 
-Historical benchmark results measured on an Apple M4 Max with 128 GB of unified memory using Java 17.
+The following tables record historical measurements taken on an Apple M4 Max with 128 GB of unified memory using Java 17.
 
 ### Core Noise Types
 
@@ -336,7 +336,7 @@ With JDK 25 selected, run `mvn -pl noisegen-lib -am install` from the repository
 <dependency>
     <groupId>com.cognitivedynamics</groupId>
     <artifactId>fastnoiselitenouveau</artifactId>
-    <version>1.2.1</version>
+    <version>1.3.0-SNAPSHOT</version>
 </dependency>
 ```
 
@@ -407,6 +407,14 @@ To build only the library:
 ```bash
 mvn -pl noisegen-lib package
 ```
+
+### Compatibility and seeded worlds
+
+The 1.3 development version changes terrain produced by chunked, tiled, wavelet, sparse convolution, LOD, and graph warp samplers. Keep the generator version with persisted seeds. The core ports preserve upstream's API conventions and approximate its float results. World coordinates and octave scales use double precision, so bitwise equivalence to upstream is not guaranteed.
+
+The upstream domain-warp fractal ordinals are 4 and 5 again. Applications that persisted 1.2.x enum ordinals should migrate them by name before upgrading (4–7 were Billow, HybridMulti, DomainWarpProgressive and DomainWarpIndependent). The JPMS module name is `fastnoiselitenouveau`.
+
+Both nested and top-level Vector2/Vector3 are supported. Low-level gradient tables now expose read-only component access. The module encapsulates the fractal and warp processors. Use the FastNoiseLite facade to configure those operations. The 4D simplex kernel, chunk placement seeds and corrected frequency handling also change generated assets. Sparse convolution accepts densities from 0 through 64. The upstream 3D OpenSimplex2 kernel has small steps at some cell boundaries. OpenSimplex2S is available for smooth 3D sampling. Domain warp uses double-precision lattice calculations. Its float vector API can only store displacements large enough to change a component at its current magnitude.
 
 ### Compatibility with v1.2.0
 
@@ -980,7 +988,7 @@ fastnoiselitenouveau/
 ├── pom.xml                      # Parent POM (multi-module)
 ├── noisegen-lib/                # Core noise library
 │   ├── pom.xml
-│   └── src/main/Java/com/cognitivedynamics/noisegen/
+│   └── src/main/java/com/cognitivedynamics/noisegen/
 │       ├── FastNoiseLite.java       # Main facade (use this!)
 │       ├── NoiseConfig.java         # Configuration holder
 │       ├── NoiseTypes.java          # Enum definitions

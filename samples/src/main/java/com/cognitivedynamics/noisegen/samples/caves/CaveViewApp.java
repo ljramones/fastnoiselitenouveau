@@ -1,6 +1,7 @@
 package com.cognitivedynamics.noisegen.samples.caves;
 
 import javafx.application.Application;
+import com.cognitivedynamics.noisegen.samples.RenderWorker;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -24,6 +25,7 @@ import java.util.Random;
  * </ul>
  */
 public class CaveViewApp extends Application {
+    private final RenderWorker worker = new RenderWorker();
 
     private static final int CANVAS_WIDTH = 700;
     private static final int CANVAS_HEIGHT = 600;
@@ -363,15 +365,19 @@ public class CaveViewApp extends Application {
     private void renderView() {
         long start = System.currentTimeMillis();
 
-        if (viewMode == ViewMode.TOP_DOWN) {
-            renderer.renderSlice(mainCanvas, viewX, viewZ, viewScale, depth, renderMode);
-        } else {
-            renderer.renderCrossSection(mainCanvas, viewX, depth, viewScale, viewZ, renderMode);
-        }
-
-        long elapsed = System.currentTimeMillis() - start;
-        statusLabel.setText(String.format("Rendered in %d ms | Scale: %.2f | %s",
-            elapsed, viewScale, viewMode.displayName));
+        CaveRenderer current = renderer;
+        ViewMode view = viewMode;
+        var mode = renderMode;
+        double x = viewX, z = viewZ, scale = viewScale, sliceDepth = depth;
+        int width = (int) mainCanvas.getWidth(), height = (int) mainCanvas.getHeight();
+        worker.submit(() -> view == ViewMode.TOP_DOWN
+                ? current.renderSlicePixels(width, height, x, z, scale, sliceDepth, mode)
+                : current.renderCrossSectionPixels(width, height, x, sliceDepth, scale, z, mode),
+            frame -> {
+                frame.display(mainCanvas);
+                statusLabel.setText(String.format("Rendered in %d ms | Scale: %.2f | %s",
+                    System.currentTimeMillis() - start, scale, view.displayName));
+            }, error -> statusLabel.setText("Render failed: " + error.getMessage()));
     }
 
     private void regenerateCaves() {
@@ -405,6 +411,11 @@ public class CaveViewApp extends Application {
         ViewMode(String displayName) {
             this.displayName = displayName;
         }
+    }
+
+    @Override
+    public void stop() {
+        worker.close();
     }
 
     public static void main(String[] args) {

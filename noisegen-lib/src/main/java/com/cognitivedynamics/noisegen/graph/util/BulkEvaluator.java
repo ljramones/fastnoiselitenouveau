@@ -102,7 +102,7 @@ public final class BulkEvaluator {
      */
     public double[] fill2DFlat(NoiseNode node, int width, int height,
                                double startX, double startY, double step) {
-        double[] result = new double[width * height];
+        double[] result = new double[Math.multiplyExact(width, height)];
 
         for (int y = 0; y < height; y++) {
             double ny = startY + y * step;
@@ -162,7 +162,7 @@ public final class BulkEvaluator {
      */
     public double[] fill3DFlat(NoiseNode node, int width, int height, int depth,
                                double startX, double startY, double startZ, double step) {
-        double[] result = new double[width * height * depth];
+        double[] result = new double[Math.multiplyExact(Math.multiplyExact(width, height), depth)];
 
         for (int z = 0; z < depth; z++) {
             double nz = startZ + z * step;
