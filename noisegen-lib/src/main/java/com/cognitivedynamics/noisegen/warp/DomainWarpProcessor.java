@@ -30,6 +30,8 @@ import com.cognitivedynamics.noisegen.Vector2;
 import com.cognitivedynamics.noisegen.Vector2d;
 import com.cognitivedynamics.noisegen.Vector3;
 import com.cognitivedynamics.noisegen.Vector3d;
+import com.cognitivedynamics.noisegen.Vector4;
+import com.cognitivedynamics.noisegen.Vector4d;
 
 import static com.cognitivedynamics.noisegen.NoiseGradients.*;
 import static com.cognitivedynamics.noisegen.NoiseUtils.*;
@@ -761,5 +763,282 @@ public class DomainWarpProcessor {
         }
 
         add(f, d, vx * warpAmp, vy * warpAmp, vz * warpAmp);
+    }
+
+    // ==================== [EXT] 4D Domain Warp ====================
+    //
+    // Upstream has no 4D warp. Design:
+    // - BasicGrid: quadrilinear Hermite blend of the hashed unit random vectors at the 16 corners
+    //   of the containing cell. The blend is a convex combination of unit vectors, so its length
+    //   is at most 1.
+    // - OpenSimplex2: the 4D simplex lattice of Simplex4DNoiseGen (5 vertices, radial falloff
+    //   (0.5 - r^2)^4). Each vertex contributes its falloff times (gradient . offset) times a hashed
+    //   unit output vector, which is the 4D analogue of the 2D and 3D gradient warps. The
+    //   gradient and the output vector come from independent bits of one mixed hash.
+    // - OpenSimplex2Reduced: the same lattice, but each vertex contributes falloff times its
+    //   output vector, without the gradient dot product.
+    // The simplex scales are the reciprocals of the largest sum the lattice can produce for any
+    // assignment of gradients and output vectors (found by hill climbing over the simplex):
+    // 1 / 0.015929221459 for OpenSimplex2 and 1 / 0.0625 = 16 for OpenSimplex2Reduced, whose
+    // maximum is reached at a vertex. Every 4D displacement therefore has Euclidean length at most
+    // the warp amplitude, the 2D/3D amplitude times the fractal bounding.
+
+    /** Largest float at most 1 / 0.015929221459014986, the OpenSimplex2 4D warp bound. */
+    private static final float SIMPLEX_4D_WARP_SCALE = 62.777706f;
+    private static final float SIMPLEX_4D_REDUCED_WARP_SCALE = 16f;
+    private static final double F4 = (StrictMath.sqrt(5.0) - 1.0) / 4.0;
+    private static final float G4 = (float) ((5.0 - StrictMath.sqrt(5.0)) / 20.0);
+
+    /**
+     * [EXT] Warps a 4D float position once with the current domain warp settings.
+     *
+     * @param coord the position, updated in place
+     */
+    public void domainWarpSingle(Vector4 coord) {
+        warpSingle(coord, null);
+    }
+
+    /**
+     * [EXT] Double-precision variant of {@link #domainWarpSingle(Vector4)}.
+     *
+     * @param coord the position, updated in place
+     */
+    public void domainWarpSingle(Vector4d coord) {
+        warpSingle(null, coord);
+    }
+
+    /**
+     * [EXT] Warps a 4D float position with one octave per fractal octave, each octave sampling the
+     * position produced by the previous one.
+     *
+     * @param coord the position, updated in place
+     */
+    public void domainWarpFractalProgressive(Vector4 coord) {
+        warpProgressive(coord, null);
+    }
+
+    /**
+     * [EXT] Double-precision variant of {@link #domainWarpFractalProgressive(Vector4)}.
+     *
+     * @param coord the position, updated in place
+     */
+    public void domainWarpFractalProgressive(Vector4d coord) {
+        warpProgressive(null, coord);
+    }
+
+    /**
+     * [EXT] Warps a 4D float position with one octave per fractal octave, every octave sampling the
+     * original position.
+     *
+     * @param coord the position, updated in place
+     */
+    public void domainWarpFractalIndependent(Vector4 coord) {
+        warpIndependent(coord, null);
+    }
+
+    /**
+     * [EXT] Double-precision variant of {@link #domainWarpFractalIndependent(Vector4)}.
+     *
+     * @param coord the position, updated in place
+     */
+    public void domainWarpFractalIndependent(Vector4d coord) {
+        warpIndependent(null, coord);
+    }
+
+    private void warpSingle(Vector4 f, Vector4d d) {
+        float amp = config.getDomainWarpAmp() * config.getFractalBounding();
+        doSingleDomainWarp(config.getSeed(), amp, config.getFrequency(),
+                d == null ? f.x : d.x, d == null ? f.y : d.y, d == null ? f.z : d.z, d == null ? f.w : d.w, f, d);
+    }
+
+    private void warpProgressive(Vector4 f, Vector4d d) {
+        int seed = config.getSeed();
+        float amp = config.getDomainWarpAmp() * config.getFractalBounding();
+        float freq = config.getFrequency();
+        float gain = config.getGain();
+        float lacunarity = config.getLacunarity();
+
+        for (int i = 0; i < config.getOctaves(); i++) {
+            doSingleDomainWarp(seed, amp, freq,
+                    d == null ? f.x : d.x, d == null ? f.y : d.y, d == null ? f.z : d.z, d == null ? f.w : d.w, f, d);
+
+            seed++;
+            amp *= gain;
+            freq *= lacunarity;
+        }
+    }
+
+    private void warpIndependent(Vector4 f, Vector4d d) {
+        double xs = d == null ? f.x : d.x;
+        double ys = d == null ? f.y : d.y;
+        double zs = d == null ? f.z : d.z;
+        double ws = d == null ? f.w : d.w;
+
+        int seed = config.getSeed();
+        float amp = config.getDomainWarpAmp() * config.getFractalBounding();
+        float freq = config.getFrequency();
+        float gain = config.getGain();
+        float lacunarity = config.getLacunarity();
+
+        for (int i = 0; i < config.getOctaves(); i++) {
+            doSingleDomainWarp(seed, amp, freq, xs, ys, zs, ws, f, d);
+
+            seed++;
+            amp *= gain;
+            freq *= lacunarity;
+        }
+    }
+
+    private static void add(Vector4 f, Vector4d d, float dx, float dy, float dz, float dw) {
+        if (d == null) {
+            f.x += dx;
+            f.y += dy;
+            f.z += dz;
+            f.w += dw;
+        } else {
+            d.x += dx;
+            d.y += dy;
+            d.z += dz;
+            d.w += dw;
+        }
+    }
+
+    private void doSingleDomainWarp(int seed, float amp, float freq, double x, double y, double z, double w,
+                                    Vector4 f, Vector4d d) {
+        switch (config.getDomainWarpType()) {
+            case OpenSimplex2 ->
+                    singleDomainWarpSimplex4D(seed, amp * SIMPLEX_4D_WARP_SCALE, freq, x, y, z, w, f, d, false);
+            case OpenSimplex2Reduced ->
+                    singleDomainWarpSimplex4D(seed, amp * SIMPLEX_4D_REDUCED_WARP_SCALE, freq, x, y, z, w, f, d, true);
+            case BasicGrid -> singleDomainWarpBasicGrid(seed, amp, freq, x, y, z, w, f, d);
+        }
+    }
+
+    private static void singleDomainWarpBasicGrid(int seed, float warpAmp, float frequency,
+                                                  double x, double y, double z, double w, Vector4 f, Vector4d d) {
+        double xf = x * frequency;
+        double yf = y * frequency;
+        double zf = z * frequency;
+        double wf = w * frequency;
+
+        long cellX = floorCell(xf);
+        long cellY = floorCell(yf);
+        long cellZ = floorCell(zf);
+        long cellW = floorCell(wf);
+
+        float xs = InterpHermite((float) (xf - cellX));
+        float ys = InterpHermite((float) (yf - cellY));
+        float zs = InterpHermite((float) (zf - cellZ));
+        float ws = InterpHermite((float) (wf - cellW));
+
+        int x0 = (int) cellX * PrimeX;
+        int y0 = (int) cellY * PrimeY;
+        int z0 = (int) cellZ * PrimeZ;
+        int w0 = (int) cellW * PrimeW;
+
+        float vx = 0, vy = 0, vz = 0, vw = 0;
+        // Quadrilinear interpolation, written as a weighted sum over the 16 corners.
+        for (int corner = 0; corner < 16; corner++) {
+            int bx = corner & 1;
+            int by = (corner >> 1) & 1;
+            int bz = (corner >> 2) & 1;
+            int bw = corner >> 3;
+            float weight = (bx == 0 ? 1 - xs : xs) * (by == 0 ? 1 - ys : ys)
+                    * (bz == 0 ? 1 - zs : zs) * (bw == 0 ? 1 - ws : ws);
+            int hash = Hash(seed, x0 + (-bx & PrimeX), y0 + (-by & PrimeY), z0 + (-bz & PrimeZ), w0 + (-bw & PrimeW));
+            int idx = mixHash(hash) & (255 << 2);
+            vx += weight * randomVector4D(idx);
+            vy += weight * randomVector4D(idx | 1);
+            vz += weight * randomVector4D(idx | 2);
+            vw += weight * randomVector4D(idx | 3);
+        }
+
+        add(f, d, vx * warpAmp, vy * warpAmp, vz * warpAmp, vw * warpAmp);
+    }
+
+    private static void singleDomainWarpSimplex4D(int seed, float warpAmp, float frequency,
+                                                  double x, double y, double z, double w,
+                                                  Vector4 f, Vector4d d, boolean outGradOnly) {
+        x *= frequency;
+        y *= frequency;
+        z *= frequency;
+        w *= frequency;
+
+        // Skew to find the hypercubic cell, as Simplex4DNoiseGen does.
+        double skew = (x + y + z + w) * F4;
+        double sx = x + skew;
+        double sy = y + skew;
+        double sz = z + skew;
+        double sw = w + skew;
+        long i = floorCell(sx);
+        long j = floorCell(sy);
+        long k = floorCell(sz);
+        long l = floorCell(sw);
+
+        // Unskew local offsets to avoid subtracting two large world positions.
+        float fx = (float) (sx - i);
+        float fy = (float) (sy - j);
+        float fz = (float) (sz - k);
+        float fw = (float) (sw - l);
+        float unskew = (fx + fy + fz + fw) * G4;
+        float x0 = fx - unskew;
+        float y0 = fy - unskew;
+        float z0 = fz - unskew;
+        float w0 = fw - unskew;
+
+        // Rank the offsets to select one of the 24 simplices in the cell.
+        int rankX = 0;
+        int rankY = 0;
+        int rankZ = 0;
+        int rankW = 0;
+        if (x0 > y0) rankX++; else rankY++;
+        if (x0 > z0) rankX++; else rankZ++;
+        if (x0 > w0) rankX++; else rankW++;
+        if (y0 > z0) rankY++; else rankZ++;
+        if (y0 > w0) rankY++; else rankW++;
+        if (z0 > w0) rankZ++; else rankW++;
+
+        int iPrimed = (int) i * PrimeX;
+        int jPrimed = (int) j * PrimeY;
+        int kPrimed = (int) k * PrimeZ;
+        int lPrimed = (int) l * PrimeW;
+
+        float vx = 0, vy = 0, vz = 0, vw = 0;
+        for (int vertex = 0; vertex <= 4; vertex++) {
+            // Vertex n steps along the n largest offsets: 0 for vertex 0, 1 everywhere for vertex 4.
+            int threshold = 4 - vertex;
+            int ox = rankX >= threshold ? 1 : 0;
+            int oy = rankY >= threshold ? 1 : 0;
+            int oz = rankZ >= threshold ? 1 : 0;
+            int ow = rankW >= threshold ? 1 : 0;
+            float dx = x0 - ox + vertex * G4;
+            float dy = y0 - oy + vertex * G4;
+            float dz = z0 - oz + vertex * G4;
+            float dw = w0 - ow + vertex * G4;
+
+            float a = 0.5f - dx * dx - dy * dy - dz * dz - dw * dw;
+            if (a <= 0) continue;
+            float aaaa = (a * a) * (a * a);
+            int hash = mixHash(Hash(seed, iPrimed + (-ox & PrimeX), jPrimed + (-oy & PrimeY),
+                    kPrimed + (-oz & PrimeZ), lPrimed + (-ow & PrimeW)));
+            float weight;
+            int idx;
+            if (outGradOnly) {
+                weight = aaaa;
+                idx = hash & (255 << 2);
+            } else {
+                int gradient = hash & (31 << 2);
+                float value = dx * gradient4D(gradient) + dy * gradient4D(gradient | 1)
+                        + dz * gradient4D(gradient | 2) + dw * gradient4D(gradient | 3);
+                weight = aaaa * value;
+                idx = (hash >>> 8) & (255 << 2);
+            }
+            vx += weight * randomVector4D(idx);
+            vy += weight * randomVector4D(idx | 1);
+            vz += weight * randomVector4D(idx | 2);
+            vw += weight * randomVector4D(idx | 3);
+        }
+
+        add(f, d, vx * warpAmp, vy * warpAmp, vz * warpAmp, vw * warpAmp);
     }
 }

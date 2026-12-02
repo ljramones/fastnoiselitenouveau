@@ -370,4 +370,134 @@ public class CellularNoiseGen implements NoiseGenerator {
                 return 0;
         }
     }
+
+    /**
+     * Base 4D jitter: the largest feature-point displacement for which a 3x3x3x3 search provably
+     * finds the true nearest and second-nearest points, for every distance function. With the
+     * 3D-style search, Manhattan distance already loses points at 0.30.
+     */
+    private static final float JITTER_4D = 0.25f;
+
+    /**
+     * [EXT] 4D cellular noise: searches the 3x3x3x3 cells around the nearest lattice point.
+     *
+     * <p>Each cell's feature point is displaced by a unit 4D random vector
+     * ({@link com.cognitivedynamics.noisegen.NoiseUtils#randomVector4D(int)}) times
+     * {@code 0.25 * jitterModifier}. With {@code |jitterModifier| <= 1} the search provably finds
+     * the true nearest and second-nearest points, for every distance function. The output is
+     * continuous wherever the chosen return type is: every type except {@code CellValue}, which
+     * changes at cell borders by design. Larger jitter can cause discontinuities, as in 2D and 3D.
+     *
+     * <p>Unlike the 2D and 3D versions, which follow upstream and can leave [-1, 1] for some
+     * distance functions, the 4D distance returns are scaled into [-1, 1]. Distances are multiplied
+     * by {@code 2 / F2max}, where {@code F2max} is an upper bound on the second-nearest
+     * distance with jitter {@code j}: {@code 1 + j} for Euclidean, {@code (1 + j)^2} for
+     * EuclideanSq, {@code 2 + 2j} for Manhattan and {@code 3 + 4j + j^2} for Hybrid.
+     * {@code CellValue} and {@code Distance2Div} are unaffected by this scale.
+     */
+    @Override
+    public float single4D(int seed, float x, float y, float z, float w) {
+        return single4D(seed, (double) x, y, z, w);
+    }
+
+    /** [EXT] Double-precision variant of {@link #single4D(int, float, float, float, float)}. */
+    @Override
+    public float single4D(int seed, double x, double y, double z, double w) {
+        long xr = roundLattice(x);
+        long yr = roundLattice(y);
+        long zr = roundLattice(z);
+        long wr = roundLattice(w);
+        float offsetX = (float) (xr - x);
+        float offsetY = (float) (yr - y);
+        float offsetZ = (float) (zr - z);
+        float offsetW = (float) (wr - w);
+
+        // Read the configuration once; the deprecated setters can change it concurrently.
+        CellularDistanceFunction function = distanceFunction;
+        CellularReturnType type = returnType;
+        float cellularJitter = JITTER_4D * jitterModifier;
+        boolean manhattan = function == CellularDistanceFunction.Manhattan;
+        boolean hybrid = function == CellularDistanceFunction.Hybrid;
+
+        float distance0 = Float.MAX_VALUE;
+        float distance1 = Float.MAX_VALUE;
+        int closestHash = 0;
+
+        int xPrimed = (int) (xr - 1) * PrimeX;
+        int yPrimedBase = (int) (yr - 1) * PrimeY;
+        int zPrimedBase = (int) (zr - 1) * PrimeZ;
+        int wPrimedBase = (int) (wr - 1) * PrimeW;
+
+        for (int dx = -1; dx <= 1; dx++) {
+            int yPrimed = yPrimedBase;
+            for (int dy = -1; dy <= 1; dy++) {
+                int zPrimed = zPrimedBase;
+                for (int dz = -1; dz <= 1; dz++) {
+                    int wPrimed = wPrimedBase;
+                    for (int dw = -1; dw <= 1; dw++) {
+                        int hash = Hash(seed, xPrimed, yPrimed, zPrimed, wPrimed);
+                        // Mixed: bits 2-9 of the raw hash depend only on the cell indices
+                        // modulo 1024, so the jitter would repeat every 1024 cells.
+                        int idx = mixHash(hash) & (255 << 2);
+
+                        float vecX = (dx + offsetX) + randomVector4D(idx) * cellularJitter;
+                        float vecY = (dy + offsetY) + randomVector4D(idx | 1) * cellularJitter;
+                        float vecZ = (dz + offsetZ) + randomVector4D(idx | 2) * cellularJitter;
+                        float vecW = (dw + offsetW) + randomVector4D(idx | 3) * cellularJitter;
+
+                        float lengthSq = vecX * vecX + vecY * vecY + vecZ * vecZ + vecW * vecW;
+                        float newDistance;
+                        if (manhattan || hybrid) {
+                            float l1 = FastAbs(vecX) + FastAbs(vecY) + FastAbs(vecZ) + FastAbs(vecW);
+                            newDistance = manhattan ? l1 : l1 + lengthSq;
+                        } else {
+                            newDistance = lengthSq;
+                        }
+
+                        distance1 = FastMax(FastMin(distance1, newDistance), distance0);
+                        if (newDistance < distance0) {
+                            distance0 = newDistance;
+                            closestHash = hash;
+                        }
+                        wPrimed += PrimeW;
+                    }
+                    zPrimed += PrimeZ;
+                }
+                yPrimed += PrimeY;
+            }
+            xPrimed += PrimeX;
+        }
+
+        if (function == CellularDistanceFunction.Euclidean && type != CellularReturnType.CellValue) {
+            distance0 = FastSqrt(distance0);
+            if (type != CellularReturnType.Distance) {
+                distance1 = FastSqrt(distance1);
+            }
+        }
+
+        float jitter = FastAbs(cellularJitter);
+        float secondDistanceBound = switch (function) {
+            case Euclidean -> 1 + jitter;
+            case EuclideanSq -> (1 + jitter) * (1 + jitter);
+            case Manhattan -> 2 + 2 * jitter;
+            case Hybrid -> 3 + 4 * jitter + jitter * jitter;
+        };
+        float scale = 2 / secondDistanceBound;
+
+        return switch (type) {
+            case CellValue -> closestHash * (1 / 2147483648.0f);
+            case Distance -> distance0 * scale - 1;
+            case Distance2 -> distance1 * scale - 1;
+            case Distance2Add -> (distance1 + distance0) * 0.5f * scale - 1;
+            case Distance2Sub -> (distance1 - distance0) * scale - 1;
+            case Distance2Mul -> (distance1 * scale) * (distance0 * scale) * 0.5f - 1;
+            case Distance2Div -> distance0 / distance1 - 1;
+        };
+    }
+
+    /** [EXT] Cellular noise supports 4D. */
+    @Override
+    public boolean supports4D() {
+        return true;
+    }
 }

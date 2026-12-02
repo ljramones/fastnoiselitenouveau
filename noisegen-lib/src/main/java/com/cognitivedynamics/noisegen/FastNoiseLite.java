@@ -523,11 +523,14 @@ public class FastNoiseLite {
     }
 
     /**
-     * 4D noise at given position using current settings.
+     * [EXT] 4D noise at given position using current settings.
      * The W dimension is typically used for time-based animation or looping effects.
      *
-     * <p>Note: Only simplex noise supports 4D. Other noise types will use
-     * a dedicated 4D simplex generator regardless of the noise type setting.
+     * <p>Every noise type has its own 4D field, and every fractal type applies to it. Perlin,
+     * Value, ValueCubic and Cellular sample 4D versions of their 2D/3D lattices. OpenSimplex2 and
+     * OpenSimplex2S both use the 4D simplex generator
+     * ({@link com.cognitivedynamics.noisegen.generators.Simplex4DNoiseGen}), so their 4D outputs
+     * are identical.
      *
      * @param x X coordinate
      * @param y Y coordinate
@@ -576,12 +579,90 @@ public class FastNoiseLite {
         NoiseUtils.checkCellRange(z);
         NoiseUtils.checkCellRange(w);
 
+        // Both simplex types share the 4D simplex generator. The other generators implement 4D
+        // themselves, so the 2D/3D fractal processor, which wraps them, also serves 4D.
+        boolean simplex = switch (config.getNoiseType()) {
+            case OpenSimplex2, OpenSimplex2S -> true;
+            default -> false;
+        };
         NoiseTypes.FractalType type = config.getFractalType();
         return switch (type) {
             case FBm, Ridged, PingPong, Billow, HybridMulti ->
-                    fractal4D.sample4D(type, seed, octaves, x, y, z, w);
-            default -> SIMPLEX_4D.single4D(seed, x, y, z, w);
+                    (simplex ? fractal4D : fractal).sample4D(type, seed, octaves, x, y, z, w);
+            default -> (simplex ? SIMPLEX_4D : generator).single4D(seed, x, y, z, w);
         };
+    }
+
+    /**
+     * [EXT] 1D noise at given position using current settings.
+     *
+     * <p>1D noise is the configured 2D field along the x-axis:
+     * {@code GetNoise(x) == GetNoise(x, 0)} for every noise type, fractal type and setting.
+     * The x-axis is never degenerate:
+     * <ul>
+     *   <li>Value, ValueCubic, Perlin and Cellular: the axis runs along a lattice row, so the
+     *       result is the 1D form of each algorithm. Value and ValueCubic interpolate the row's
+     *       lattice values. Perlin uses the row's gradient slopes, none of which is zero in the
+     *       2D gradient table. Cellular measures distances to the feature points of three rows
+     *       of cells.</li>
+     *   <li>OpenSimplex2 and OpenSimplex2S: after the simplex skew the axis has an irrational
+     *       slope relative to the triangular lattice, so it meets only one lattice vertex
+     *       and never repeats.</li>
+     *   <li>Fractal octaves scale y as well as x. Because y is zero, every octave samples the
+     *       same kind of line. A line at any other y would cross the lattice in a different
+     *       place in each octave.</li>
+     * </ul>
+     * The 1D output stays within the 2D output range. Perlin and ValueCubic use less of it
+     * (at most about 0.71 and 0.67), because their normalisation covers the 2D worst case.
+     *
+     * @param x X coordinate
+     * @return Noise output, within the range of the 2D field
+     * @throws IllegalArgumentException if the coordinate times the frequency is NaN, infinite,
+     *         or outside the signed 64-bit cell range (see "Coordinate range" above)
+     */
+    public float GetNoise(float x) {
+        return getNoiseWithSeed(config.getSeed(), x);
+    }
+
+    /**
+     * [EXT] 1D noise at a world coordinate with an explicit seed and the current settings.
+     * Equal to {@code getNoiseWithSeed(seed, x, 0)}; see {@link #GetNoise(float)}.
+     *
+     * @param seed the seed
+     * @param x    X coordinate
+     * @return Noise output, within the range of the 2D field
+     * @throws IllegalArgumentException if the scaled coordinate is out of range (see "Coordinate range")
+     */
+    public float getNoiseWithSeed(int seed, double x) {
+        return sample2D(seed, config.getOctaves(), config.getFrequency(), x, 0);
+    }
+
+    /**
+     * [EXT] 1D noise at a world coordinate using an octave count local to this call.
+     * Equal to {@code getNoiseWithOctaves(octaves, x, 0)}; see {@link #GetNoise(float)}.
+     *
+     * @param octaves the octave count used by fractal types
+     * @param x       X coordinate
+     * @return Noise output, within the range of the 2D field
+     * @throws IllegalArgumentException if {@code octaves < 1} or the scaled coordinate is out of range
+     */
+    public float getNoiseWithOctaves(int octaves, double x) {
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
+        return sample2D(config.getSeed(), octaves, config.getFrequency(), x, 0);
+    }
+
+    /**
+     * [EXT] 1D noise with a caller-supplied frequency in world units.
+     * Equal to {@code getNoiseAtFrequency(seed, frequency, x, 0)}; see {@link #GetNoise(float)}.
+     *
+     * @param seed      the seed
+     * @param frequency the frequency
+     * @param x         X coordinate
+     * @return Noise output, within the range of the 2D field
+     * @throws IllegalArgumentException if the scaled coordinate is out of range (see "Coordinate range")
+     */
+    public float getNoiseAtFrequency(int seed, double frequency, double x) {
+        return sample2D(seed, config.getOctaves(), frequency, x, 0);
     }
 
     // ==================== Domain Warp ====================
@@ -660,6 +741,51 @@ public class FastNoiseLite {
      * See {@link #DomainWarp(Vector2d)}.
      */
     public void DomainWarp(Vector3d coord) {
+        switch (config.getFractalType()) {
+            case DomainWarpProgressive -> warpProcessor.domainWarpFractalProgressive(coord);
+            case DomainWarpIndependent -> warpProcessor.domainWarpFractalIndependent(coord);
+            default -> warpProcessor.domainWarpSingle(coord);
+        }
+    }
+
+    /**
+     * [EXT] 4D warps the input position using current domain warp settings.
+     *
+     * <p>Upstream has no 4D warp. All three modes (single, {@code DomainWarpProgressive},
+     * {@code DomainWarpIndependent}) and all three {@link DomainWarpType}s are supported. The
+     * frequency, amplitude, octaves, gain and lacunarity work as in 2D and 3D, and the rotation
+     * type does not apply. Each displacement is continuous and its Euclidean length is at most
+     * the domain warp amplitude:
+     * <ul>
+     *   <li>{@code BasicGrid}: quadrilinear Hermite interpolation of hashed unit random vectors.</li>
+     *   <li>{@code OpenSimplex2}: 4D simplex lattice. Each vertex contributes a gradient dot
+     *       product times a hashed unit output vector.</li>
+     *   <li>{@code OpenSimplex2Reduced}: the same lattice, with each vertex contributing only
+     *       its output vector.</li>
+     * </ul>
+     * <pre>{@code
+     * Vector4 coord = new Vector4(x, y, z, time);
+     * noise.DomainWarp(coord);
+     * float value = noise.GetNoise(coord.x, coord.y, coord.z, coord.w);
+     * }</pre>
+     *
+     * @param coord the position, updated in place
+     */
+    public void DomainWarp(Vector4 coord) {
+        switch (config.getFractalType()) {
+            case DomainWarpProgressive -> warpProcessor.domainWarpFractalProgressive(coord);
+            case DomainWarpIndependent -> warpProcessor.domainWarpFractalIndependent(coord);
+            default -> warpProcessor.domainWarpSingle(coord);
+        }
+    }
+
+    /**
+     * [EXT] Double-precision 4D domain warp using current domain warp settings.
+     * See {@link #DomainWarp(Vector4)} and {@link #DomainWarp(Vector2d)}.
+     *
+     * @param coord the position, updated in place
+     */
+    public void DomainWarp(Vector4d coord) {
         switch (config.getFractalType()) {
             case DomainWarpProgressive -> warpProcessor.domainWarpFractalProgressive(coord);
             case DomainWarpIndependent -> warpProcessor.domainWarpFractalIndependent(coord);

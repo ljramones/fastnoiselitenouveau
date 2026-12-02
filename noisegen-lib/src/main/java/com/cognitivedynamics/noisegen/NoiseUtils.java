@@ -186,4 +186,140 @@ public final class NoiseUtils {
 
         return xd * xg + yd * yg + zd * zg;
     }
+
+    // ==================== [EXT] 4D Lattice Helpers ====================
+
+    /**
+     * [EXT] Hashes a primed 4D lattice point, in the same style as the 2D and 3D overloads.
+     *
+     * <p>Like those overloads, the low bits of the result depend only on the low bits of the
+     * coordinates. Pass the result through {@link #mixHash(int)} before taking a table index
+     * from its low bits.
+     *
+     * @param seed    the seed
+     * @param xPrimed x cell index multiplied by {@link #PrimeX}
+     * @param yPrimed y cell index multiplied by {@link #PrimeY}
+     * @param zPrimed z cell index multiplied by {@link #PrimeZ}
+     * @param wPrimed w cell index multiplied by {@link #PrimeW}
+     * @return the hash
+     */
+    public static int Hash(int seed, int xPrimed, int yPrimed, int zPrimed, int wPrimed) {
+        int hash = seed ^ xPrimed ^ yPrimed ^ zPrimed ^ wPrimed;
+        hash *= 0x27d4eb2d;
+        return hash;
+    }
+
+    /**
+     * [EXT] Avalanches every input bit into every output bit (the MurmurHash3 finalizer).
+     *
+     * @param hash the value to mix
+     * @return the mixed value
+     */
+    public static int mixHash(int hash) {
+        hash ^= hash >>> 16;
+        hash *= 0x85ebca6b;
+        hash ^= hash >>> 13;
+        hash *= 0xc2b2ae35;
+        return hash ^ (hash >>> 16);
+    }
+
+    /**
+     * [EXT] Pseudo-random lattice value in [-1, 1) for a primed 4D lattice point.
+     *
+     * @param seed    the seed
+     * @param xPrimed x cell index multiplied by {@link #PrimeX}
+     * @param yPrimed y cell index multiplied by {@link #PrimeY}
+     * @param zPrimed z cell index multiplied by {@link #PrimeZ}
+     * @param wPrimed w cell index multiplied by {@link #PrimeW}
+     * @return the lattice value
+     */
+    public static float ValCoord(int seed, int xPrimed, int yPrimed, int zPrimed, int wPrimed) {
+        int hash = Hash(seed, xPrimed, yPrimed, zPrimed, wPrimed);
+        hash *= hash;
+        hash ^= hash << 19;
+        return hash * (1 / 2147483648.0f);
+    }
+
+    /**
+     * [EXT] Dot product of a hashed 4D gradient with an offset from the lattice point.
+     *
+     * <p>The gradient is one of the 32 vectors of {@link NoiseGradients#gradient4D(int)}: three
+     * components of magnitude 1 and one zero component.
+     *
+     * @param seed    the seed
+     * @param xPrimed x cell index multiplied by {@link #PrimeX}
+     * @param yPrimed y cell index multiplied by {@link #PrimeY}
+     * @param zPrimed z cell index multiplied by {@link #PrimeZ}
+     * @param wPrimed w cell index multiplied by {@link #PrimeW}
+     * @param xd      x offset of the sample from the lattice point
+     * @param yd      y offset of the sample from the lattice point
+     * @param zd      z offset of the sample from the lattice point
+     * @param wd      w offset of the sample from the lattice point
+     * @return the dot product
+     */
+    public static float GradCoord(int seed, int xPrimed, int yPrimed, int zPrimed, int wPrimed,
+                                  float xd, float yd, float zd, float wd) {
+        int hash = Hash(seed, xPrimed, yPrimed, zPrimed, wPrimed);
+        hash ^= hash >> 15;
+        hash &= 31 << 2;
+
+        return xd * gradient4D(hash) + yd * gradient4D(hash | 1)
+                + zd * gradient4D(hash | 2) + wd * gradient4D(hash | 3);
+    }
+
+    /**
+     * [EXT] Reads one component from the table of 256 unit-length 4D random vectors.
+     *
+     * <p>Index the table like {@link NoiseGradients#randomVector3D(int)}: {@code idx = hash & (255 << 2)},
+     * then components {@code idx}, {@code idx | 1}, {@code idx | 2} and {@code idx | 3}. The table is
+     * built when the class loads, using integer hashing and {@link StrictMath#sqrt(double)}, so it is
+     * identical on every JVM.
+     *
+     * <p>Every axis is treated alike. The 256 vectors are the orbits of 8 random unit vectors under
+     * the 4 cyclic coordinate shifts, 4 sign patterns and negation. The vectors therefore
+     * sum to zero, each axis has the same mean square (1/4), and no two axes are correlated.
+     * A table of 256 independent random vectors has a sampling error of about 10% in these
+     * moments, so warps and jitter built on it would be noticeably weaker along some axes.
+     *
+     * @param index component index in {@code [0, 1024)}
+     * @return the component
+     */
+    public static float randomVector4D(int index) {
+        return RandVecs4D[index];
+    }
+
+    private static final float[] RandVecs4D = buildRandomVectors4D();
+
+    private static float[] buildRandomVectors4D() {
+        float[] table = new float[256 * 4];
+        double[] v = new double[4];
+        int counter = 0;
+        int base = 0;
+        while (base < 8) {
+            double lengthSq = 0;
+            for (int i = 0; i < 4; i++) {
+                // An int times 2^-31 is exact, giving a uniform point in the cube [-1, 1)^4.
+                v[i] = mixHash(0x9e3779b9 * ++counter) * 0x1p-31;
+                lengthSq += v[i] * v[i];
+            }
+            // Rejection sampling inside the unit ball gives uniformly distributed directions.
+            if (lengthSq > 1 || lengthSq < 0.0625) continue;
+            double inverseLength = 1 / StrictMath.sqrt(lengthSq);
+            for (int pattern = 0; pattern < 4; pattern++) {
+                for (int shift = 0; shift < 4; shift++) {
+                    int k = base * 16 + pattern * 4 + shift;
+                    for (int i = 0; i < 4; i++) {
+                        // Sign patterns ++++, +-+-, ++--, +--+: averaging over them cancels every
+                        // cross term v_i v_j, and the cyclic shifts equalize the squares.
+                        double sign = (Integer.bitCount(i & pattern) & 1) == 0 ? 1 : -1;
+                        double component = sign * v[(i + shift) & 3] * inverseLength;
+                        table[k * 4 + i] = (float) component;
+                        table[(k + 128) * 4 + i] = (float) -component;
+                    }
+                }
+            }
+            base++;
+        }
+        return table;
+    }
 }

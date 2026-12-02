@@ -162,9 +162,11 @@ class SourceNodeTest {
         }
 
         @Test
-        @DisplayName("should not support 4D")
-        void shouldNotSupport4D() {
-            assertFalse(graph.perlin().supports4D());
+        @DisplayName("should support 4D through its generator")
+        void shouldSupport4D() {
+            assertTrue(graph.perlin().supports4D());
+            assertEquals(new com.cognitivedynamics.noisegen.generators.PerlinNoiseGen().single4D(SEED, .5, 1.5, 2.5, 3.5),
+                    graph.perlin().frequency(.5).evaluate4D(SEED, 1, 3, 5, 7));
         }
     }
 
@@ -198,9 +200,10 @@ class SourceNodeTest {
         }
 
         @Test
-        @DisplayName("should not support 4D")
-        void shouldNotSupport4D() {
-            assertFalse(graph.value().supports4D());
+        @DisplayName("should support 4D through its generator")
+        void shouldSupport4D() {
+            assertTrue(graph.value().supports4D());
+            assertTrue(graph.valueCubic().supports4D());
         }
     }
 
@@ -239,9 +242,9 @@ class SourceNodeTest {
         }
 
         @Test
-        @DisplayName("should not support 4D")
-        void shouldNotSupport4D() {
-            assertFalse(graph.cellular().supports4D());
+        @DisplayName("should support 4D through its generator")
+        void shouldSupport4D() {
+            assertTrue(graph.cellular().supports4D());
         }
     }
 
