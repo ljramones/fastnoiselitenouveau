@@ -170,6 +170,12 @@ public class FastNoiseLite {
         config.setNoiseType(toInternal(noiseType));
     }
 
+    /** Whether the 2D field uses the plain OpenSimplex2 kernel. */
+    public boolean usesPlainSimplex2D() {
+        return config.getNoiseType() == NoiseTypes.NoiseType.OpenSimplex2
+                && config.getFractalType() == NoiseTypes.FractalType.None;
+    }
+
     /**
      * Sets domain rotation type for 3D Noise and 3D DomainWarp.
      * Can aid in reducing directional artifacts when sampling a 2D plane in 3D
@@ -286,6 +292,11 @@ public class FastNoiseLite {
      * @return Noise output bounded between -1...1
      */
     public float GetNoise(float x, float y) {
+        return getNoiseWithSeed(config.getSeed(), x, y);
+    }
+
+    /** Samples world coordinates with an explicit seed and the current settings. */
+    public float getNoiseWithSeed(int seed, double x, double y) {
         x *= config.getFrequency();
         y *= config.getFrequency();
 
@@ -293,9 +304,7 @@ public class FastNoiseLite {
         switch (noiseType) {
             case OpenSimplex2:
             case OpenSimplex2S: {
-                final float SQRT3 = 1.7320508075688772935274463415059f;
-                final float F2 = 0.5f * (SQRT3 - 1);
-                float t = (x + y) * F2;
+                double t = SimplexNoiseGen.skew2D(x, y);
                 x += t;
                 y += t;
             }
@@ -304,21 +313,17 @@ public class FastNoiseLite {
                 break;
         }
 
-        NoiseTypes.FractalType fractalType = config.getFractalType();
-        switch (fractalType) {
-            case FBm:
-                return getFractalProcessor().genFractalFBm2D(x, y);
-            case Ridged:
-                return getFractalProcessor().genFractalRidged2D(x, y);
-            case PingPong:
-                return getFractalProcessor().genFractalPingPong2D(x, y);
-            case Billow:
-                return getFractalProcessor().genFractalBillow2D(x, y);
-            case HybridMulti:
-                return getFractalProcessor().genFractalHybridMulti2D(x, y);
-            default:
-                return getNoiseGenerator().single2D(config.getSeed(), x, y);
-        }
+        return sample2D(seed, x, y);
+    }
+
+    private float sample2D(int seed, double x, double y) {
+        NoiseGenerator generator = getNoiseGenerator();
+        NoiseTypes.FractalType type = config.getFractalType();
+        return switch (type) {
+            case FBm, Ridged, PingPong, Billow, HybridMulti ->
+                    new FractalProcessor(config, generator).sample2D(type, seed, x, y);
+            default -> generator.single2D(seed, x, y);
+        };
     }
 
     /**
@@ -326,6 +331,11 @@ public class FastNoiseLite {
      * @return Noise output bounded between -1...1
      */
     public float GetNoise(float x, float y, float z) {
+        return getNoiseWithSeed(config.getSeed(), x, y, z);
+    }
+
+    /** Samples world coordinates with an explicit seed and the current settings. */
+    public float getNoiseWithSeed(int seed, double x, double y, double z) {
         x *= config.getFrequency();
         y *= config.getFrequency();
         z *= config.getFrequency();
@@ -333,26 +343,25 @@ public class FastNoiseLite {
         TransformType3D transformType3D = config.getTransformType3D();
         switch (transformType3D) {
             case ImproveXYPlanes: {
-                float xy = x + y;
-                float s2 = xy * -0.211324865405187f;
-                z *= 0.577350269189626f;
+                double xy = x + y;
+                double s2 = xy * -0.211324865405187;
+                z *= 0.577350269189626;
                 x += s2 - z;
                 y = y + s2 - z;
-                z += xy * 0.577350269189626f;
+                z += xy * 0.577350269189626;
             }
             break;
             case ImproveXZPlanes: {
-                float xz = x + z;
-                float s2 = xz * -0.211324865405187f;
-                y *= 0.577350269189626f;
+                double xz = x + z;
+                double s2 = xz * -0.211324865405187;
+                y *= 0.577350269189626;
                 x += s2 - y;
                 z += s2 - y;
-                y += xz * 0.577350269189626f;
+                y += xz * 0.577350269189626;
             }
             break;
             case DefaultOpenSimplex2: {
-                final float R3 = (float) (2.0 / 3.0);
-                float r = (x + y + z) * R3;
+                double r = SimplexNoiseGen.rotation3D(x, y, z);
                 x = r - x;
                 y = r - y;
                 z = r - z;
@@ -362,21 +371,17 @@ public class FastNoiseLite {
                 break;
         }
 
-        NoiseTypes.FractalType fractalType = config.getFractalType();
-        switch (fractalType) {
-            case FBm:
-                return getFractalProcessor().genFractalFBm3D(x, y, z);
-            case Ridged:
-                return getFractalProcessor().genFractalRidged3D(x, y, z);
-            case PingPong:
-                return getFractalProcessor().genFractalPingPong3D(x, y, z);
-            case Billow:
-                return getFractalProcessor().genFractalBillow3D(x, y, z);
-            case HybridMulti:
-                return getFractalProcessor().genFractalHybridMulti3D(x, y, z);
-            default:
-                return getNoiseGenerator().single3D(config.getSeed(), x, y, z);
-        }
+        return sample3D(seed, x, y, z);
+    }
+
+    private float sample3D(int seed, double x, double y, double z) {
+        NoiseGenerator generator = getNoiseGenerator();
+        NoiseTypes.FractalType type = config.getFractalType();
+        return switch (type) {
+            case FBm, Ridged, PingPong, Billow, HybridMulti ->
+                    new FractalProcessor(config, generator).sample3D(type, seed, x, y, z);
+            default -> generator.single3D(seed, x, y, z);
+        };
     }
 
     /**
@@ -393,29 +398,27 @@ public class FastNoiseLite {
      * @return Noise output bounded between -1...1
      */
     public float GetNoise(float x, float y, float z, float w) {
+        return getNoiseWithSeed(config.getSeed(), x, y, z, w);
+    }
+
+    /** Samples world coordinates with an explicit seed and the current settings. */
+    public float getNoiseWithSeed(int seed, double x, double y, double z, double w) {
         x *= config.getFrequency();
         y *= config.getFrequency();
         z *= config.getFrequency();
         w *= config.getFrequency();
 
-        // 4D only uses simplex noise (other types don't support 4D)
-        NoiseGenerator gen = get4DNoiseGenerator();
+        return sample4D(seed, x, y, z, w);
+    }
 
-        NoiseTypes.FractalType fractalType = config.getFractalType();
-        switch (fractalType) {
-            case FBm:
-                return genFractalFBm4D(gen, x, y, z, w);
-            case Ridged:
-                return genFractalRidged4D(gen, x, y, z, w);
-            case PingPong:
-                return genFractalPingPong4D(gen, x, y, z, w);
-            case Billow:
-                return genFractalBillow4D(gen, x, y, z, w);
-            case HybridMulti:
-                return genFractalHybridMulti4D(gen, x, y, z, w);
-            default:
-                return gen.single4D(config.getSeed(), x, y, z, w);
-        }
+    private float sample4D(int seed, double x, double y, double z, double w) {
+        NoiseGenerator generator = get4DNoiseGenerator();
+        NoiseTypes.FractalType type = config.getFractalType();
+        return switch (type) {
+            case FBm, Ridged, PingPong, Billow, HybridMulti ->
+                    new FractalProcessor(config, generator).sample4D(type, seed, x, y, z, w);
+            default -> generator.single4D(seed, x, y, z, w);
+        };
     }
 
     // ==================== Domain Warp ====================
@@ -502,10 +505,6 @@ public class FastNoiseLite {
         }
     }
 
-    private FractalProcessor getFractalProcessor() {
-        return new FractalProcessor(config, getNoiseGenerator());
-    }
-
     private DomainWarpProcessor getWarpProcessor() {
         if (warpProcessor == null) {
             warpProcessor = new DomainWarpProcessor(config);
@@ -518,130 +517,6 @@ public class FastNoiseLite {
             simplex4DGen = new Simplex4DNoiseGen();
         }
         return simplex4DGen;
-    }
-
-    // ==================== 4D Fractal Methods ====================
-
-    private float genFractalFBm4D(NoiseGenerator gen, float x, float y, float z, float w) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = gen.single4D(seed++, x, y, z, w);
-            sum += noise * amp;
-            amp *= gain;
-
-            x *= lacunarity;
-            y *= lacunarity;
-            z *= lacunarity;
-            w *= lacunarity;
-        }
-
-        return sum;
-    }
-
-    private float genFractalRidged4D(NoiseGenerator gen, float x, float y, float z, float w) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = Math.abs(gen.single4D(seed++, x, y, z, w));
-            sum += (noise * -2 + 1) * amp;
-            amp *= gain;
-
-            x *= lacunarity;
-            y *= lacunarity;
-            z *= lacunarity;
-            w *= lacunarity;
-        }
-
-        return sum;
-    }
-
-    private float genFractalPingPong4D(NoiseGenerator gen, float x, float y, float z, float w) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-        float pingPongStrength = config.getPingPongStrength();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = NoiseUtils.PingPong((gen.single4D(seed++, x, y, z, w) + 1) * pingPongStrength);
-            sum += (noise - 0.5f) * 2 * amp;
-            amp *= gain;
-
-            x *= lacunarity;
-            y *= lacunarity;
-            z *= lacunarity;
-            w *= lacunarity;
-        }
-
-        return sum;
-    }
-
-    private float genFractalBillow4D(NoiseGenerator gen, float x, float y, float z, float w) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-        float weightedStrength = config.getWeightedStrength();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = NoiseUtils.FastAbs(gen.single4D(seed++, x, y, z, w)) * 2 - 1;
-            sum += noise * amp;
-            amp *= NoiseUtils.Lerp(1.0f, (noise + 1) * 0.5f, weightedStrength);
-            amp *= gain;
-
-            x *= lacunarity;
-            y *= lacunarity;
-            z *= lacunarity;
-            w *= lacunarity;
-        }
-
-        return sum;
-    }
-
-    private float genFractalHybridMulti4D(NoiseGenerator gen, float x, float y, float z, float w) {
-        int seed = config.getSeed();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-
-        // First octave (additive base)
-        float result = gen.single4D(seed++, x, y, z, w) + 1;
-        float weight = result;
-        float amp = gain;
-
-        x *= lacunarity;
-        y *= lacunarity;
-        z *= lacunarity;
-        w *= lacunarity;
-
-        // Remaining octaves (multiplicative blend)
-        for (int i = 1; i < config.getOctaves(); i++) {
-            if (weight > 1) {
-                weight = 1;
-            }
-
-            float noise = (gen.single4D(seed++, x, y, z, w) + 1) * amp;
-            result += weight * noise;
-            weight *= noise;
-
-            x *= lacunarity;
-            y *= lacunarity;
-            z *= lacunarity;
-            w *= lacunarity;
-            amp *= gain;
-        }
-
-        return result * config.getFractalBounding() - 1;
     }
 
     // ==================== Enum Conversion Helpers ====================

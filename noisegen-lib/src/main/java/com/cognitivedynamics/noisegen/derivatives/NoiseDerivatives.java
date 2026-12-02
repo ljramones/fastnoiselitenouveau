@@ -134,9 +134,6 @@ public class NoiseDerivatives {
      * @return NoiseWithGradient3D containing value, dx, dy, dz
      */
     public NoiseWithGradient3D getNoiseWithGradient3D(float x, float y, float z) {
-        if (useAnalytical && supportsAnalyticalDerivatives()) {
-            return getAnalyticalDerivatives3D(x, y, z);
-        }
         return getNumericalDerivatives3D(x, y, z);
     }
 
@@ -391,39 +388,26 @@ public class NoiseDerivatives {
     }
 
     /**
-     * Check if analytical derivatives are being used.
+     * Check if the configured 2D field uses analytical derivatives. 3D uses finite differences.
      */
     public boolean isUsingAnalytical() {
         return useAnalytical && supportsAnalyticalDerivatives();
     }
 
     /**
-     * Check if current noise type supports analytical derivatives.
+     * Check if the configured 2D field supports analytical derivatives.
      */
     public boolean supportsAnalyticalDerivatives() {
-        // Currently only simplex-based noise types support analytical derivatives
-        // Cellular and Value noise would need numerical
-        return true; // We implement analytical for simplex which is the most common
+        return noise.usesPlainSimplex2D();
     }
 
     // ==================== Private Implementation ====================
 
     private NoiseWithGradient2D getAnalyticalDerivatives2D(float x, float y) {
         float freq = noise.GetFrequency();
-        x *= freq;
-        y *= freq;
-
-        // Use our analytical simplex implementation
-        return simplexDerivatives.evaluate2D(noise.GetSeed(), x, y);
-    }
-
-    private NoiseWithGradient3D getAnalyticalDerivatives3D(float x, float y, float z) {
-        float freq = noise.GetFrequency();
-        x *= freq;
-        y *= freq;
-        z *= freq;
-
-        return simplexDerivatives.evaluate3D(noise.GetSeed(), x, y, z);
+        NoiseWithGradient2D sample = simplexDerivatives.evaluate2D(noise.GetSeed(),
+                (double) x * freq, (double) y * freq, 99.83685446303647f);
+        return new NoiseWithGradient2D(sample.value, sample.dx * freq, sample.dy * freq);
     }
 
     private NoiseWithGradient2D getNumericalDerivatives2D(float x, float y) {

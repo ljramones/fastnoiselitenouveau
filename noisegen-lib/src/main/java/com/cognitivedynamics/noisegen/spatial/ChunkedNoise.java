@@ -2,6 +2,8 @@ package com.cognitivedynamics.noisegen.spatial;
 
 import com.cognitivedynamics.noisegen.FastNoiseLite;
 
+import static com.cognitivedynamics.noisegen.NoiseUtils.foldCoordinate;
+
 /**
  * Chunked noise wrapper for infinite worlds without float precision issues.
  *
@@ -57,9 +59,7 @@ public class ChunkedNoise {
      * @param chunkSize Size of each chunk in world units (recommended: 100-10000)
      */
     public ChunkedNoise(FastNoiseLite noise, double chunkSize) {
-        this.noise = noise;
-        this.chunkSize = chunkSize;
-        this.baseSeed = 1337; // Will be combined with chunk coordinates
+        this(noise, chunkSize, noise.GetSeed());
     }
 
     /**
@@ -71,6 +71,9 @@ public class ChunkedNoise {
      */
     public ChunkedNoise(FastNoiseLite noise, double chunkSize, int baseSeed) {
         this.noise = noise;
+        if (!Double.isFinite(chunkSize) || chunkSize <= 0) {
+            throw new IllegalArgumentException("Chunk size must be finite and positive");
+        }
         this.chunkSize = chunkSize;
         this.baseSeed = baseSeed;
     }
@@ -84,8 +87,8 @@ public class ChunkedNoise {
      */
     public float getNoise(double worldX, double worldY) {
         // Calculate chunk coordinates
-        int chunkX = (int) Math.floor(worldX / chunkSize);
-        int chunkY = (int) Math.floor(worldY / chunkSize);
+        long chunkX = (long) Math.floor(worldX / chunkSize);
+        long chunkY = (long) Math.floor(worldY / chunkSize);
 
         // Calculate local coordinates within chunk
         float localX = (float) (worldX - (chunkX * chunkSize));
@@ -93,9 +96,7 @@ public class ChunkedNoise {
 
         // Mix seed with chunk coordinates
         int chunkSeed = mixSeed(baseSeed, chunkX, chunkY, 0, 0);
-        noise.SetSeed(chunkSeed);
-
-        return noise.GetNoise(localX, localY);
+        return noise.getNoiseWithSeed(chunkSeed, localX, localY);
     }
 
     /**
@@ -107,18 +108,16 @@ public class ChunkedNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(double worldX, double worldY, double worldZ) {
-        int chunkX = (int) Math.floor(worldX / chunkSize);
-        int chunkY = (int) Math.floor(worldY / chunkSize);
-        int chunkZ = (int) Math.floor(worldZ / chunkSize);
+        long chunkX = (long) Math.floor(worldX / chunkSize);
+        long chunkY = (long) Math.floor(worldY / chunkSize);
+        long chunkZ = (long) Math.floor(worldZ / chunkSize);
 
         float localX = (float) (worldX - (chunkX * chunkSize));
         float localY = (float) (worldY - (chunkY * chunkSize));
         float localZ = (float) (worldZ - (chunkZ * chunkSize));
 
         int chunkSeed = mixSeed(baseSeed, chunkX, chunkY, chunkZ, 0);
-        noise.SetSeed(chunkSeed);
-
-        return noise.GetNoise(localX, localY, localZ);
+        return noise.getNoiseWithSeed(chunkSeed, localX, localY, localZ);
     }
 
     /**
@@ -131,10 +130,10 @@ public class ChunkedNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(double worldX, double worldY, double worldZ, double worldW) {
-        int chunkX = (int) Math.floor(worldX / chunkSize);
-        int chunkY = (int) Math.floor(worldY / chunkSize);
-        int chunkZ = (int) Math.floor(worldZ / chunkSize);
-        int chunkW = (int) Math.floor(worldW / chunkSize);
+        long chunkX = (long) Math.floor(worldX / chunkSize);
+        long chunkY = (long) Math.floor(worldY / chunkSize);
+        long chunkZ = (long) Math.floor(worldZ / chunkSize);
+        long chunkW = (long) Math.floor(worldW / chunkSize);
 
         float localX = (float) (worldX - (chunkX * chunkSize));
         float localY = (float) (worldY - (chunkY * chunkSize));
@@ -142,9 +141,7 @@ public class ChunkedNoise {
         float localW = (float) (worldW - (chunkW * chunkSize));
 
         int chunkSeed = mixSeed(baseSeed, chunkX, chunkY, chunkZ, chunkW);
-        noise.SetSeed(chunkSeed);
-
-        return noise.GetNoise(localX, localY, localZ, localW);
+        return noise.getNoiseWithSeed(chunkSeed, localX, localY, localZ, localW);
     }
 
     /**
@@ -233,12 +230,12 @@ public class ChunkedNoise {
      * Mix seed with chunk coordinates using prime multiplication.
      * This ensures different chunks have uncorrelated noise patterns.
      */
-    private static int mixSeed(int seed, int chunkX, int chunkY, int chunkZ, int chunkW) {
+    private static int mixSeed(int seed, long chunkX, long chunkY, long chunkZ, long chunkW) {
         int hash = seed;
-        hash ^= chunkX * PRIME_X;
-        hash ^= chunkY * PRIME_Y;
-        hash ^= chunkZ * PRIME_Z;
-        hash ^= chunkW * PRIME_W;
+        hash ^= foldCoordinate(chunkX) * PRIME_X;
+        hash ^= foldCoordinate(chunkY) * PRIME_Y;
+        hash ^= foldCoordinate(chunkZ) * PRIME_Z;
+        hash ^= foldCoordinate(chunkW) * PRIME_W;
         // Additional mixing for better distribution
         hash = ((hash >> 16) ^ hash) * 0x45d9f3b;
         hash = ((hash >> 16) ^ hash) * 0x45d9f3b;

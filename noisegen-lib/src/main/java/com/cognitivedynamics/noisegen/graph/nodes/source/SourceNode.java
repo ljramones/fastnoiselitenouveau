@@ -7,8 +7,7 @@ import com.cognitivedynamics.noisegen.graph.NoiseNode;
  * Abstract base class for noise source nodes.
  *
  * <p>Source nodes wrap existing NoiseGenerator implementations and provide
- * frequency control. They convert between double precision coordinates used
- * by the graph API and float precision used by the underlying generators.
+ * frequency control. Built-in generators keep coordinates in double precision through lattice lookup.
  *
  * <p>Subclasses must provide the underlying NoiseGenerator via {@link #getGenerator()}.
  *
@@ -61,17 +60,12 @@ public abstract class SourceNode implements NoiseNode {
 
     @Override
     public double evaluate2D(int seed, double x, double y) {
-        float fx = (float) (x * frequency);
-        float fy = (float) (y * frequency);
-        return getGenerator().single2D(seed, fx, fy);
+        return getGenerator().single2D(seed, x * frequency, y * frequency);
     }
 
     @Override
     public double evaluate3D(int seed, double x, double y, double z) {
-        float fx = (float) (x * frequency);
-        float fy = (float) (y * frequency);
-        float fz = (float) (z * frequency);
-        return getGenerator().single3D(seed, fx, fy, fz);
+        return getGenerator().single3D(seed, x * frequency, y * frequency, z * frequency);
     }
 
     @Override
@@ -79,11 +73,7 @@ public abstract class SourceNode implements NoiseNode {
         if (!supports4D()) {
             throw new UnsupportedOperationException("4D noise not supported by " + getNodeType());
         }
-        float fx = (float) (x * frequency);
-        float fy = (float) (y * frequency);
-        float fz = (float) (z * frequency);
-        float fw = (float) (w * frequency);
-        return getGenerator().single4D(seed, fx, fy, fz, fw);
+        return getGenerator().single4D(seed, x * frequency, y * frequency, z * frequency, w * frequency);
     }
 
     @Override

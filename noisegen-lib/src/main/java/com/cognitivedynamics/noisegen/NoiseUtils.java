@@ -63,6 +63,11 @@ public final class NoiseUtils {
         return f >= 0 ? (int) f : (int) f - 1;
     }
 
+    /** Nearest lattice point, with half-way ties rounded away from zero as in FastRound. */
+    public static long roundLattice(double coordinate) {
+        return coordinate < 0 ? (long) Math.ceil(coordinate - 0.5) : (long) Math.floor(coordinate + 0.5);
+    }
+
     public static int FastRound(float f) {
         return f >= 0 ? (int) (f + 0.5f) : (int) (f - 0.5f);
     }
@@ -92,6 +97,13 @@ public final class NoiseUtils {
     }
 
     // ==================== Hashing Functions ====================
+
+    /** Fold a wide cell coordinate into a 32-bit hash input, preserving signed int coordinates. */
+    public static int foldCoordinate(long coordinate) {
+        int low = (int) coordinate;
+        int high = (int) ((coordinate - low) >> 32);
+        return low ^ (high * 0x9e3779b9);
+    }
 
     public static int Hash(int seed, int xPrimed, int yPrimed) {
         int hash = seed ^ xPrimed ^ yPrimed;

@@ -740,28 +740,6 @@ public class NoiseBenchmark {
 
         System.out.printf("  %-20s %12.2f%n", "Numerical 2D", millionPointsPerSecond);
 
-        // 3D Derivatives
-        derivatives.setUseAnalytical(true);
-
-        // Warmup
-        for (int i = 0; i < WARMUP_ITERATIONS; i++) {
-            runDerivative3DIteration(derivatives);
-        }
-
-        // Benchmark
-        totalTime = 0;
-        for (int i = 0; i < BENCHMARK_ITERATIONS; i++) {
-            long start = System.nanoTime();
-            runDerivative3DIteration(derivatives);
-            totalTime += System.nanoTime() - start;
-        }
-
-        avgTimeMs = (totalTime / BENCHMARK_ITERATIONS) / 1_000_000.0;
-        pointsPerSecond = (POINTS_PER_ITERATION / avgTimeMs) * 1000.0;
-        millionPointsPerSecond = pointsPerSecond / 1_000_000.0;
-
-        System.out.printf("  %-20s %12.2f%n", "Analytical 3D", millionPointsPerSecond);
-
         // Numerical 3D
         derivatives.setUseAnalytical(false);
 

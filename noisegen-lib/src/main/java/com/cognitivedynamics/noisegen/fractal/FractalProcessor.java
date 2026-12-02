@@ -24,6 +24,7 @@ package com.cognitivedynamics.noisegen.fractal;
 // SOFTWARE.
 
 import com.cognitivedynamics.noisegen.NoiseConfig;
+import com.cognitivedynamics.noisegen.NoiseTypes.FractalType;
 import com.cognitivedynamics.noisegen.generators.NoiseGenerator;
 
 import static com.cognitivedynamics.noisegen.NoiseUtils.*;
@@ -42,276 +43,110 @@ public class FractalProcessor {
         this.generator = generator;
     }
 
-    // ==================== FBm ====================
-
     public float genFractalFBm2D(float x, float y) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-        float weightedStrength = config.getWeightedStrength();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = generator.single2D(seed++, x, y);
-            sum += noise * amp;
-            amp *= Lerp(1.0f, FastMin(noise + 1, 2) * 0.5f, weightedStrength);
-
-            x *= lacunarity;
-            y *= lacunarity;
-            amp *= gain;
-        }
-
-        return sum;
+        return sample2D(FractalType.FBm, config.getSeed(), x, y);
     }
 
     public float genFractalFBm3D(float x, float y, float z) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-        float weightedStrength = config.getWeightedStrength();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = generator.single3D(seed++, x, y, z);
-            sum += noise * amp;
-            amp *= Lerp(1.0f, (noise + 1) * 0.5f, weightedStrength);
-
-            x *= lacunarity;
-            y *= lacunarity;
-            z *= lacunarity;
-            amp *= gain;
-        }
-
-        return sum;
+        return sample3D(FractalType.FBm, config.getSeed(), x, y, z);
     }
 
-    // ==================== Ridged ====================
-
     public float genFractalRidged2D(float x, float y) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-        float weightedStrength = config.getWeightedStrength();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = FastAbs(generator.single2D(seed++, x, y));
-            sum += (noise * -2 + 1) * amp;
-            amp *= Lerp(1.0f, 1 - noise, weightedStrength);
-
-            x *= lacunarity;
-            y *= lacunarity;
-            amp *= gain;
-        }
-
-        return sum;
+        return sample2D(FractalType.Ridged, config.getSeed(), x, y);
     }
 
     public float genFractalRidged3D(float x, float y, float z) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-        float weightedStrength = config.getWeightedStrength();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = FastAbs(generator.single3D(seed++, x, y, z));
-            sum += (noise * -2 + 1) * amp;
-            amp *= Lerp(1.0f, 1 - noise, weightedStrength);
-
-            x *= lacunarity;
-            y *= lacunarity;
-            z *= lacunarity;
-            amp *= gain;
-        }
-
-        return sum;
+        return sample3D(FractalType.Ridged, config.getSeed(), x, y, z);
     }
 
-    // ==================== PingPong ====================
-
     public float genFractalPingPong2D(float x, float y) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-        float weightedStrength = config.getWeightedStrength();
-        float pingPongStrength = config.getPingPongStrength();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = PingPong((generator.single2D(seed++, x, y) + 1) * pingPongStrength);
-            sum += (noise - 0.5f) * 2 * amp;
-            amp *= Lerp(1.0f, noise, weightedStrength);
-
-            x *= lacunarity;
-            y *= lacunarity;
-            amp *= gain;
-        }
-
-        return sum;
+        return sample2D(FractalType.PingPong, config.getSeed(), x, y);
     }
 
     public float genFractalPingPong3D(float x, float y, float z) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-        float weightedStrength = config.getWeightedStrength();
-        float pingPongStrength = config.getPingPongStrength();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = PingPong((generator.single3D(seed++, x, y, z) + 1) * pingPongStrength);
-            sum += (noise - 0.5f) * 2 * amp;
-            amp *= Lerp(1.0f, noise, weightedStrength);
-
-            x *= lacunarity;
-            y *= lacunarity;
-            z *= lacunarity;
-            amp *= gain;
-        }
-
-        return sum;
+        return sample3D(FractalType.PingPong, config.getSeed(), x, y, z);
     }
 
-    // ==================== Billow (Extension) ====================
-
-    /**
-     * Generates 2D billow fractal noise.
-     *
-     * <p>Billow is the "inverse" of ridged noise - soft, cloud-like, billowy patterns.
-     * Uses absolute value but doesn't invert the result like ridged does.
-     *
-     * @return Noise value typically in range [0, 1]
-     */
     public float genFractalBillow2D(float x, float y) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-        float weightedStrength = config.getWeightedStrength();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = FastAbs(generator.single2D(seed++, x, y)) * 2 - 1;
-            sum += noise * amp;
-            amp *= Lerp(1.0f, (noise + 1) * 0.5f, weightedStrength);
-
-            x *= lacunarity;
-            y *= lacunarity;
-            amp *= gain;
-        }
-
-        return sum;
+        return sample2D(FractalType.Billow, config.getSeed(), x, y);
     }
 
-    /**
-     * Generates 3D billow fractal noise.
-     */
     public float genFractalBillow3D(float x, float y, float z) {
-        int seed = config.getSeed();
-        float sum = 0;
-        float amp = config.getFractalBounding();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-        float weightedStrength = config.getWeightedStrength();
-
-        for (int i = 0; i < config.getOctaves(); i++) {
-            float noise = FastAbs(generator.single3D(seed++, x, y, z)) * 2 - 1;
-            sum += noise * amp;
-            amp *= Lerp(1.0f, (noise + 1) * 0.5f, weightedStrength);
-
-            x *= lacunarity;
-            y *= lacunarity;
-            z *= lacunarity;
-            amp *= gain;
-        }
-
-        return sum;
+        return sample3D(FractalType.Billow, config.getSeed(), x, y, z);
     }
 
-    // ==================== Hybrid Multifractal (Extension) ====================
-
-    /**
-     * Generates 2D hybrid multifractal noise.
-     *
-     * <p>Hybrid multifractal combines multiplicative and additive octave blending.
-     * First octave is added, subsequent octaves are multiplied by previous values.
-     * This creates terrain-like features with varying detail based on local height.
-     *
-     * @return Noise value, range varies with parameters
-     */
     public float genFractalHybridMulti2D(float x, float y) {
-        int seed = config.getSeed();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
-
-        // First octave (additive base)
-        float result = generator.single2D(seed++, x, y) + 1;  // Shift to [0, 2]
-        float weight = result;
-        float amp = gain;
-
-        x *= lacunarity;
-        y *= lacunarity;
-
-        // Remaining octaves (multiplicative blend)
-        for (int i = 1; i < config.getOctaves(); i++) {
-            // Clamp weight to prevent runaway multiplication
-            if (weight > 1) {
-                weight = 1;
-            }
-
-            float noise = (generator.single2D(seed++, x, y) + 1) * amp;
-            result += weight * noise;
-            weight *= noise;
-
-            x *= lacunarity;
-            y *= lacunarity;
-            amp *= gain;
-        }
-
-        // Normalize to approximately [-1, 1]
-        return result * config.getFractalBounding() - 1;
+        return sample2D(FractalType.HybridMulti, config.getSeed(), x, y);
     }
 
-    /**
-     * Generates 3D hybrid multifractal noise.
-     */
     public float genFractalHybridMulti3D(float x, float y, float z) {
-        int seed = config.getSeed();
-        float lacunarity = config.getLacunarity();
-        float gain = config.getGain();
+        return sample3D(FractalType.HybridMulti, config.getSeed(), x, y, z);
+    }
 
-        // First octave (additive base)
-        float result = generator.single3D(seed++, x, y, z) + 1;
-        float weight = result;
-        float amp = gain;
+    public float sample2D(FractalType type, int seed, double x, double y) {
+        return accumulate(type, seed, true,
+                (octaveSeed, scale) -> generator.single2D(octaveSeed, x * scale, y * scale));
+    }
 
-        x *= lacunarity;
-        y *= lacunarity;
-        z *= lacunarity;
+    public float sample3D(FractalType type, int seed, double x, double y, double z) {
+        return accumulate(type, seed, false,
+                (octaveSeed, scale) -> generator.single3D(octaveSeed, x * scale, y * scale, z * scale));
+    }
 
-        // Remaining octaves (multiplicative blend)
-        for (int i = 1; i < config.getOctaves(); i++) {
-            if (weight > 1) {
-                weight = 1;
+    public float sample4D(FractalType type, int seed, double x, double y, double z, double w) {
+        return accumulate(type, seed, false,
+                (octaveSeed, scale) -> generator.single4D(octaveSeed, x * scale, y * scale, z * scale, w * scale));
+    }
+
+    @FunctionalInterface
+    private interface Octave {
+        float sample(int seed, double scale);
+    }
+
+    private float accumulate(FractalType type, int seed, boolean clampFBmWeight, Octave octave) {
+        if (type == FractalType.HybridMulti) {
+            float sum = octave.sample(seed++, 1) + 1;
+            float weight = sum;
+            float amplitude = config.getGain();
+            double scale = config.getLacunarity();
+            for (int i = 1; i < config.getOctaves(); i++) {
+                weight = Math.min(weight, 1f);
+                float signal = (octave.sample(seed++, scale) + 1) * amplitude;
+                sum += weight * signal;
+                weight *= signal;
+                amplitude *= config.getGain();
+                scale *= config.getLacunarity();
             }
-
-            float noise = (generator.single3D(seed++, x, y, z) + 1) * amp;
-            result += weight * noise;
-            weight *= noise;
-
-            x *= lacunarity;
-            y *= lacunarity;
-            z *= lacunarity;
-            amp *= gain;
+            return sum * config.getFractalBounding() - 1;
         }
 
-        return result * config.getFractalBounding() - 1;
+        float sum = 0;
+        float amplitude = config.getFractalBounding();
+        double scale = 1;
+        for (int i = 0; i < config.getOctaves(); i++) {
+            float value = octave.sample(seed++, scale);
+            float weight;
+            switch (type) {
+                case FBm -> weight = (clampFBmWeight ? Math.min(value + 1, 2) : value + 1) * 0.5f;
+                case Ridged -> {
+                    weight = 1 - Math.abs(value);
+                    value = 1 - 2 * Math.abs(value);
+                }
+                case PingPong -> {
+                    weight = PingPong((value + 1) * config.getPingPongStrength());
+                    value = (weight - 0.5f) * 2;
+                }
+                case Billow -> {
+                    weight = Math.abs(value);
+                    value = weight * 2 - 1;
+                }
+                default -> throw new IllegalArgumentException("Unsupported fractal type " + type);
+            }
+            sum += value * amplitude;
+            amplitude *= Lerp(1, weight, config.getWeightedStrength());
+            amplitude *= config.getGain();
+            scale *= config.getLacunarity();
+        }
+        return sum;
     }
 }

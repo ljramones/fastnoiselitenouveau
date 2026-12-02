@@ -43,7 +43,7 @@ import static com.cognitivedynamics.noisegen.NoiseUtils.*;
 public class Simplex4DNoiseGen implements NoiseGenerator {
 
     // Skewing and unskewing factors for 4 dimensions
-    private static final float F4 = (float) ((Math.sqrt(5.0) - 1.0) / 4.0);  // 0.309016994...
+    private static final double F4 = (Math.sqrt(5.0) - 1.0) / 4.0;  // 0.309016994...
     private static final float G4 = (float) ((5.0 - Math.sqrt(5.0)) / 20.0); // 0.138196601...
 
     /**
@@ -54,41 +54,48 @@ public class Simplex4DNoiseGen implements NoiseGenerator {
 
     @Override
     public float single2D(int seed, float x, float y) {
+        return single2D(seed, (double) x, y);
+    }
+
+    @Override
+    public float single2D(int seed, double x, double y) {
         // For 2D, delegate to a simple projection of 4D
         return single4D(seed, x, y, 0, 0);
     }
 
     @Override
     public float single3D(int seed, float x, float y, float z) {
+        return single3D(seed, (double) x, y, z);
+    }
+
+    @Override
+    public float single3D(int seed, double x, double y, double z) {
         // For 3D, delegate to a simple projection of 4D
         return single4D(seed, x, y, z, 0);
     }
 
     @Override
     public float single4D(int seed, float x, float y, float z, float w) {
+        return single4D(seed, (double) x, y, z, w);
+    }
+
+    @Override
+    public float single4D(int seed, double x, double y, double z, double w) {
         // Noise contributions from the five corners
         float n0, n1, n2, n3, n4;
 
         // Skew the (x,y,z,w) space to determine which cell of 24 simplices we're in
-        float s = (x + y + z + w) * F4;
-        int i = FastFloor(x + s);
-        int j = FastFloor(y + s);
-        int k = FastFloor(z + s);
-        int l = FastFloor(w + s);
+        double skew = (x + y + z + w) * F4;
+        double sx = x + skew, sy = y + skew, sz = z + skew, sw = w + skew;
+        long i = (long) Math.floor(sx), j = (long) Math.floor(sy);
+        long k = (long) Math.floor(sz), l = (long) Math.floor(sw);
 
-        // Factor for 4D unskewing
-        float t = (i + j + k + l) * G4;
-        // Unskew the cell origin back to (x,y,z,w) space
-        float X0 = i - t;
-        float Y0 = j - t;
-        float Z0 = k - t;
-        float W0 = l - t;
-
-        // The x,y,z,w distances from the cell origin
-        float x0 = x - X0;
-        float y0 = y - Y0;
-        float z0 = z - Z0;
-        float w0 = w - W0;
+        // Unskew local offsets to avoid subtracting two large world positions.
+        float fx = (float) (sx - i), fy = (float) (sy - j);
+        float fz = (float) (sz - k), fw = (float) (sw - l);
+        float unskew = (fx + fy + fz + fw) * G4;
+        float x0 = fx - unskew, y0 = fy - unskew;
+        float z0 = fz - unskew, w0 = fw - unskew;
 
         // For the 4D case, the simplex is a 4D shape.
         // To find out which of the 24 possible simplices we're in, we need to
@@ -219,15 +226,18 @@ public class Simplex4DNoiseGen implements NoiseGenerator {
     /**
      * Hash function for 4D coordinates.
      */
-    private static int hash4D(int seed, int x, int y, int z, int w) {
+    private static int hash4D(int seed, long x, long y, long z, long w) {
         int hash = seed;
-        hash ^= x * PrimeX;
-        hash ^= y * PrimeY;
-        hash ^= z * PrimeZ;
-        hash ^= w * PrimeW;
+        hash ^= foldCoordinate(x) * PrimeX;
+        hash ^= foldCoordinate(y) * PrimeY;
+        hash ^= foldCoordinate(z) * PrimeZ;
+        hash ^= foldCoordinate(w) * PrimeW;
 
-        hash *= 0x27d4eb2d;
-        return hash;
+        hash ^= hash >>> 16;
+        hash *= 0x85ebca6b;
+        hash ^= hash >>> 13;
+        hash *= 0xc2b2ae35;
+        return hash ^ (hash >>> 16);
     }
 
     /**

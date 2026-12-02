@@ -60,8 +60,15 @@ public class CellularNoiseGen implements NoiseGenerator {
 
     @Override
     public float single2D(int seed, float x, float y) {
-        int xr = FastRound(x);
-        int yr = FastRound(y);
+        return single2D(seed, (double) x, y);
+    }
+
+    @Override
+    public float single2D(int seed, double x, double y) {
+        long xr = roundLattice(x);
+        long yr = roundLattice(y);
+        float offsetX = (float) (xr - x);
+        float offsetY = (float) (yr - y);
 
         float distance0 = Float.MAX_VALUE;
         float distance1 = Float.MAX_VALUE;
@@ -69,22 +76,22 @@ public class CellularNoiseGen implements NoiseGenerator {
 
         float cellularJitter = 0.43701595f * jitterModifier;
 
-        int xPrimed = (xr - 1) * PrimeX;
-        int yPrimedBase = (yr - 1) * PrimeY;
+        int xPrimed = (int) (xr - 1) * PrimeX;
+        int yPrimedBase = (int) (yr - 1) * PrimeY;
 
         switch (distanceFunction) {
             default:
             case Euclidean:
             case EuclideanSq:
-                for (int xi = xr - 1; xi <= xr + 1; xi++) {
+                for (int dx = -1; dx <= 1; dx++) {
                     int yPrimed = yPrimedBase;
 
-                    for (int yi = yr - 1; yi <= yr + 1; yi++) {
+                    for (int dy = -1; dy <= 1; dy++) {
                         int hash = Hash(seed, xPrimed, yPrimed);
                         int idx = hash & (255 << 1);
 
-                        float vecX = (xi - x) + RandVecs2D[idx] * cellularJitter;
-                        float vecY = (yi - y) + RandVecs2D[idx | 1] * cellularJitter;
+                        float vecX = (dx + offsetX) + RandVecs2D[idx] * cellularJitter;
+                        float vecY = (dy + offsetY) + RandVecs2D[idx | 1] * cellularJitter;
 
                         float newDistance = vecX * vecX + vecY * vecY;
 
@@ -99,15 +106,15 @@ public class CellularNoiseGen implements NoiseGenerator {
                 }
                 break;
             case Manhattan:
-                for (int xi = xr - 1; xi <= xr + 1; xi++) {
+                for (int dx = -1; dx <= 1; dx++) {
                     int yPrimed = yPrimedBase;
 
-                    for (int yi = yr - 1; yi <= yr + 1; yi++) {
+                    for (int dy = -1; dy <= 1; dy++) {
                         int hash = Hash(seed, xPrimed, yPrimed);
                         int idx = hash & (255 << 1);
 
-                        float vecX = (xi - x) + RandVecs2D[idx] * cellularJitter;
-                        float vecY = (yi - y) + RandVecs2D[idx | 1] * cellularJitter;
+                        float vecX = (dx + offsetX) + RandVecs2D[idx] * cellularJitter;
+                        float vecY = (dy + offsetY) + RandVecs2D[idx | 1] * cellularJitter;
 
                         float newDistance = FastAbs(vecX) + FastAbs(vecY);
 
@@ -122,15 +129,15 @@ public class CellularNoiseGen implements NoiseGenerator {
                 }
                 break;
             case Hybrid:
-                for (int xi = xr - 1; xi <= xr + 1; xi++) {
+                for (int dx = -1; dx <= 1; dx++) {
                     int yPrimed = yPrimedBase;
 
-                    for (int yi = yr - 1; yi <= yr + 1; yi++) {
+                    for (int dy = -1; dy <= 1; dy++) {
                         int hash = Hash(seed, xPrimed, yPrimed);
                         int idx = hash & (255 << 1);
 
-                        float vecX = (xi - x) + RandVecs2D[idx] * cellularJitter;
-                        float vecY = (yi - y) + RandVecs2D[idx | 1] * cellularJitter;
+                        float vecX = (dx + offsetX) + RandVecs2D[idx] * cellularJitter;
+                        float vecY = (dy + offsetY) + RandVecs2D[idx | 1] * cellularJitter;
 
                         float newDistance = (FastAbs(vecX) + FastAbs(vecY)) + (vecX * vecX + vecY * vecY);
 
@@ -175,9 +182,17 @@ public class CellularNoiseGen implements NoiseGenerator {
 
     @Override
     public float single3D(int seed, float x, float y, float z) {
-        int xr = FastRound(x);
-        int yr = FastRound(y);
-        int zr = FastRound(z);
+        return single3D(seed, (double) x, y, z);
+    }
+
+    @Override
+    public float single3D(int seed, double x, double y, double z) {
+        long xr = roundLattice(x);
+        long yr = roundLattice(y);
+        long zr = roundLattice(z);
+        float offsetX = (float) (xr - x);
+        float offsetY = (float) (yr - y);
+        float offsetZ = (float) (zr - z);
 
         float distance0 = Float.MAX_VALUE;
         float distance1 = Float.MAX_VALUE;
@@ -185,26 +200,26 @@ public class CellularNoiseGen implements NoiseGenerator {
 
         float cellularJitter = 0.39614353f * jitterModifier;
 
-        int xPrimed = (xr - 1) * PrimeX;
-        int yPrimedBase = (yr - 1) * PrimeY;
-        int zPrimedBase = (zr - 1) * PrimeZ;
+        int xPrimed = (int) (xr - 1) * PrimeX;
+        int yPrimedBase = (int) (yr - 1) * PrimeY;
+        int zPrimedBase = (int) (zr - 1) * PrimeZ;
 
         switch (distanceFunction) {
             case Euclidean:
             case EuclideanSq:
-                for (int xi = xr - 1; xi <= xr + 1; xi++) {
+                for (int dx = -1; dx <= 1; dx++) {
                     int yPrimed = yPrimedBase;
 
-                    for (int yi = yr - 1; yi <= yr + 1; yi++) {
+                    for (int dy = -1; dy <= 1; dy++) {
                         int zPrimed = zPrimedBase;
 
-                        for (int zi = zr - 1; zi <= zr + 1; zi++) {
+                        for (int dz = -1; dz <= 1; dz++) {
                             int hash = Hash(seed, xPrimed, yPrimed, zPrimed);
                             int idx = hash & (255 << 2);
 
-                            float vecX = (xi - x) + RandVecs3D[idx] * cellularJitter;
-                            float vecY = (yi - y) + RandVecs3D[idx | 1] * cellularJitter;
-                            float vecZ = (zi - z) + RandVecs3D[idx | 2] * cellularJitter;
+                            float vecX = (dx + offsetX) + RandVecs3D[idx] * cellularJitter;
+                            float vecY = (dy + offsetY) + RandVecs3D[idx | 1] * cellularJitter;
+                            float vecZ = (dz + offsetZ) + RandVecs3D[idx | 2] * cellularJitter;
 
                             float newDistance = vecX * vecX + vecY * vecY + vecZ * vecZ;
 
@@ -221,19 +236,19 @@ public class CellularNoiseGen implements NoiseGenerator {
                 }
                 break;
             case Manhattan:
-                for (int xi = xr - 1; xi <= xr + 1; xi++) {
+                for (int dx = -1; dx <= 1; dx++) {
                     int yPrimed = yPrimedBase;
 
-                    for (int yi = yr - 1; yi <= yr + 1; yi++) {
+                    for (int dy = -1; dy <= 1; dy++) {
                         int zPrimed = zPrimedBase;
 
-                        for (int zi = zr - 1; zi <= zr + 1; zi++) {
+                        for (int dz = -1; dz <= 1; dz++) {
                             int hash = Hash(seed, xPrimed, yPrimed, zPrimed);
                             int idx = hash & (255 << 2);
 
-                            float vecX = (xi - x) + RandVecs3D[idx] * cellularJitter;
-                            float vecY = (yi - y) + RandVecs3D[idx | 1] * cellularJitter;
-                            float vecZ = (zi - z) + RandVecs3D[idx | 2] * cellularJitter;
+                            float vecX = (dx + offsetX) + RandVecs3D[idx] * cellularJitter;
+                            float vecY = (dy + offsetY) + RandVecs3D[idx | 1] * cellularJitter;
+                            float vecZ = (dz + offsetZ) + RandVecs3D[idx | 2] * cellularJitter;
 
                             float newDistance = FastAbs(vecX) + FastAbs(vecY) + FastAbs(vecZ);
 
@@ -250,19 +265,19 @@ public class CellularNoiseGen implements NoiseGenerator {
                 }
                 break;
             case Hybrid:
-                for (int xi = xr - 1; xi <= xr + 1; xi++) {
+                for (int dx = -1; dx <= 1; dx++) {
                     int yPrimed = yPrimedBase;
 
-                    for (int yi = yr - 1; yi <= yr + 1; yi++) {
+                    for (int dy = -1; dy <= 1; dy++) {
                         int zPrimed = zPrimedBase;
 
-                        for (int zi = zr - 1; zi <= zr + 1; zi++) {
+                        for (int dz = -1; dz <= 1; dz++) {
                             int hash = Hash(seed, xPrimed, yPrimed, zPrimed);
                             int idx = hash & (255 << 2);
 
-                            float vecX = (xi - x) + RandVecs3D[idx] * cellularJitter;
-                            float vecY = (yi - y) + RandVecs3D[idx | 1] * cellularJitter;
-                            float vecZ = (zi - z) + RandVecs3D[idx | 2] * cellularJitter;
+                            float vecX = (dx + offsetX) + RandVecs3D[idx] * cellularJitter;
+                            float vecY = (dy + offsetY) + RandVecs3D[idx | 1] * cellularJitter;
+                            float vecZ = (dz + offsetZ) + RandVecs3D[idx | 2] * cellularJitter;
 
                             float newDistance = (FastAbs(vecX) + FastAbs(vecY) + FastAbs(vecZ)) + (vecX * vecX + vecY * vecY + vecZ * vecZ);
 

@@ -13,6 +13,7 @@ import javafx.stage.Stage;
 import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * JavaFX application demonstrating multi-biome terrain generation
@@ -35,6 +36,8 @@ public class MultiBiomeApp extends Application {
     private MultiBiomeTerrain terrain;
     private TerrainRenderer renderer;
     private ExecutorService renderExecutor;
+    private Future<?> currentRender;
+    private long generation;
 
     // View state
     private double viewX = 0;
@@ -334,20 +337,20 @@ public class MultiBiomeApp extends Application {
         progressIndicator.setVisible(true);
         statusLabel.setText("Rendering...");
 
-        renderExecutor.submit(() -> {
-            long start = System.currentTimeMillis();
-
+        if (currentRender != null) currentRender.cancel(true);
+        long id = ++generation;
+        TerrainRenderer current = renderer;
+        RenderMode mode = renderMode;
+        double x = viewX, y = viewY, scale = viewScale;
+        int width = (int) canvas.getWidth(), height = (int) canvas.getHeight();
+        currentRender = renderExecutor.submit(() -> {
+            long start = System.nanoTime();
+            int[] pixels = current.render(mode, width, height, x, y, scale);
+            if (pixels == null) return;
             Platform.runLater(() -> {
-                switch (renderMode) {
-                    case BIOME -> renderer.renderBiome(canvas, viewX, viewY, viewScale);
-                    case GRAYSCALE -> renderer.renderGrayscale(canvas, viewX, viewY, viewScale);
-                    case CONTINENTAL -> renderer.renderContinental(canvas, viewX, viewY, viewScale);
-                    case MOUNTAINS -> renderer.renderMountains(canvas, viewX, viewY, viewScale);
-                    case HILLS -> renderer.renderHills(canvas, viewX, viewY, viewScale);
-                    case DETAIL -> renderer.renderDetail(canvas, viewX, viewY, viewScale);
-                }
-
-                long elapsed = System.currentTimeMillis() - start;
+                if (id != generation) return;
+                TerrainRenderer.display(canvas, width, height, pixels);
+                long elapsed = (System.nanoTime() - start) / 1_000_000;
                 statusLabel.setText(String.format("Rendered in %d ms", elapsed));
                 progressIndicator.setVisible(false);
             });
@@ -356,6 +359,8 @@ public class MultiBiomeApp extends Application {
 
     @Override
     public void stop() {
+        generation++;
+        if (currentRender != null) currentRender.cancel(true);
         renderExecutor.shutdownNow();
     }
 

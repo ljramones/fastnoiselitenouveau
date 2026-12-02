@@ -41,13 +41,13 @@ public final class TransformNode extends ModifierNode {
     @Override
     public double evaluate2D(int seed, double x, double y) {
         float value = (float) source.evaluate2D(seed, x, y);
-        return transform.apply(value);
+        return transform.applyAt(value, seed, x, y, 0, 0);
     }
 
     @Override
     public double evaluate3D(int seed, double x, double y, double z) {
         float value = (float) source.evaluate3D(seed, x, y, z);
-        return transform.apply(value);
+        return transform.applyAt(value, seed, x, y, z, 0);
     }
 
     @Override
@@ -56,7 +56,7 @@ public final class TransformNode extends ModifierNode {
             throw new UnsupportedOperationException("4D noise not supported by " + getNodeType());
         }
         float value = (float) source.evaluate4D(seed, x, y, z, w);
-        return transform.apply(value);
+        return transform.applyAt(value, seed, x, y, z, w);
     }
 
     @Override

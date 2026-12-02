@@ -89,15 +89,29 @@ public class QuantizeTransform implements NoiseTransform {
 
     @Override
     public float apply(float value) {
-        // Apply dithering if enabled
-        if (dithering) {
-            float stepSize = (steps[steps.length - 1] - steps[0]) / (steps.length - 1);
-            float dither = nextDither() * stepSize * ditherAmount;
-            value += dither;
-        }
+        return dithering ? quantizeWithDither(value, nextDither()) : findNearestStep(value);
+    }
 
-        // Find the nearest step value
-        return findNearestStep(value);
+    @Override
+    public float applyAt(float value, int seed, double x, double y, double z, double w) {
+        if (!dithering) return findNearestStep(value);
+        long hash = seed;
+        hash = Long.rotateLeft(hash, 17) * 31 + Double.doubleToLongBits(x);
+        hash = Long.rotateLeft(hash, 17) * 31 + Double.doubleToLongBits(y);
+        hash = Long.rotateLeft(hash, 17) * 31 + Double.doubleToLongBits(z);
+        hash = Long.rotateLeft(hash, 17) * 31 + Double.doubleToLongBits(w);
+        hash ^= hash >>> 33;
+        hash *= 0xff51afd7ed558ccdL;
+        hash ^= hash >>> 33;
+        hash *= 0xc4ceb9fe1a85ec53L;
+        hash ^= hash >>> 33;
+        float dither = (hash >>> 40) * 0x1.0p-24f - 0.5f;
+        return quantizeWithDither(value, dither);
+    }
+
+    private float quantizeWithDither(float value, float dither) {
+        float stepSize = (steps[steps.length - 1] - steps[0]) / (steps.length - 1);
+        return findNearestStep(value + dither * stepSize * ditherAmount);
     }
 
     /**

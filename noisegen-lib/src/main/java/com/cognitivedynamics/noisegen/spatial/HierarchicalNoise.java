@@ -86,16 +86,16 @@ public class HierarchicalNoise {
         this.persistence = persistence;
 
         // Pre-compute level values
-        this.levelFrequencies = new float[maxLevels];
-        this.levelAmplitudes = new float[maxLevels];
-        this.cumulativeAmplitudes = new float[maxLevels];
-        this.levelSeedOffsets = new int[maxLevels];
+        this.levelFrequencies = new float[this.maxLevels];
+        this.levelAmplitudes = new float[this.maxLevels];
+        this.cumulativeAmplitudes = new float[this.maxLevels];
+        this.levelSeedOffsets = new int[this.maxLevels];
 
         float freq = baseFrequency;
         float amp = 1.0f;
         float cumAmp = 0f;
 
-        for (int i = 0; i < maxLevels; i++) {
+        for (int i = 0; i < this.maxLevels; i++) {
             levelFrequencies[i] = freq;
             levelAmplitudes[i] = amp;
             cumAmp += amp;
@@ -198,6 +198,19 @@ public class HierarchicalNoise {
 
         noise.SetSeed(originalSeed);
 
+        return value / cumulativeAmplitudes[maxLevel];
+    }
+
+    /** Sample the first levels of a 4D field, including the time coordinate. */
+    public float sampleCumulative(float x, float y, float z, float w, int maxLevel) {
+        maxLevel = clampLevel(maxLevel);
+        int seed = noise.GetSeed();
+        float value = 0;
+        for (int i = 0; i <= maxLevel; i++) {
+            float freq = levelFrequencies[i];
+            value += levelAmplitudes[i] * noise.getNoiseWithSeed(seed + levelSeedOffsets[i],
+                    x * freq, y * freq, z * freq, w * freq);
+        }
         return value / cumulativeAmplitudes[maxLevel];
     }
 

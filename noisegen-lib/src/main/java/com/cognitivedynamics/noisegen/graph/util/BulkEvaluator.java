@@ -73,8 +73,8 @@ public final class BulkEvaluator {
      */
     public double[][] fill2DRange(NoiseNode node, int width, int height,
                                    double minX, double minY, double maxX, double maxY) {
-        double stepX = (maxX - minX) / (width - 1);
-        double stepY = (maxY - minY) / (height - 1);
+        double stepX = width > 1 ? (maxX - minX) / (width - 1) : 0;
+        double stepY = height > 1 ? (maxY - minY) / (height - 1) : 0;
 
         double[][] result = new double[height][width];
 

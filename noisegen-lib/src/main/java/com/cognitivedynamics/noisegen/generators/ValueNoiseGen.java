@@ -43,22 +43,34 @@ public class ValueNoiseGen implements NoiseGenerator {
 
     @Override
     public float single2D(int seed, float x, float y) {
+        return single2D(seed, (double) x, y);
+    }
+
+    @Override
+    public float single2D(int seed, double x, double y) {
         return useCubic ? singleValueCubic2D(seed, x, y) : singleValue2D(seed, x, y);
     }
 
     @Override
     public float single3D(int seed, float x, float y, float z) {
+        return single3D(seed, (double) x, y, z);
+    }
+
+    @Override
+    public float single3D(int seed, double x, double y, double z) {
         return useCubic ? singleValueCubic3D(seed, x, y, z) : singleValue3D(seed, x, y, z);
     }
 
     // ==================== Standard Value Noise ====================
 
-    private float singleValue2D(int seed, float x, float y) {
-        int x0 = FastFloor(x);
-        int y0 = FastFloor(y);
+    private float singleValue2D(int seed, double x, double y) {
+        long cellX = (long) Math.floor(x);
+        long cellY = (long) Math.floor(y);
+        int x0 = (int) cellX;
+        int y0 = (int) cellY;
 
-        float xs = InterpHermite(x - x0);
-        float ys = InterpHermite(y - y0);
+        float xs = InterpHermite((float) (x - cellX));
+        float ys = InterpHermite((float) (y - cellY));
 
         x0 *= PrimeX;
         y0 *= PrimeY;
@@ -71,14 +83,17 @@ public class ValueNoiseGen implements NoiseGenerator {
         return Lerp(xf0, xf1, ys);
     }
 
-    private float singleValue3D(int seed, float x, float y, float z) {
-        int x0 = FastFloor(x);
-        int y0 = FastFloor(y);
-        int z0 = FastFloor(z);
+    private float singleValue3D(int seed, double x, double y, double z) {
+        long cellX = (long) Math.floor(x);
+        long cellY = (long) Math.floor(y);
+        long cellZ = (long) Math.floor(z);
+        int x0 = (int) cellX;
+        int y0 = (int) cellY;
+        int z0 = (int) cellZ;
 
-        float xs = InterpHermite(x - x0);
-        float ys = InterpHermite(y - y0);
-        float zs = InterpHermite(z - z0);
+        float xs = InterpHermite((float) (x - cellX));
+        float ys = InterpHermite((float) (y - cellY));
+        float zs = InterpHermite((float) (z - cellZ));
 
         x0 *= PrimeX;
         y0 *= PrimeY;
@@ -100,12 +115,14 @@ public class ValueNoiseGen implements NoiseGenerator {
 
     // ==================== Value Cubic Noise ====================
 
-    private float singleValueCubic2D(int seed, float x, float y) {
-        int x1 = FastFloor(x);
-        int y1 = FastFloor(y);
+    private float singleValueCubic2D(int seed, double x, double y) {
+        long cellX = (long) Math.floor(x);
+        long cellY = (long) Math.floor(y);
+        int x1 = (int) cellX;
+        int y1 = (int) cellY;
 
-        float xs = x - x1;
-        float ys = y - y1;
+        float xs = (float) (x - cellX);
+        float ys = (float) (y - cellY);
 
         x1 *= PrimeX;
         y1 *= PrimeY;
@@ -124,14 +141,17 @@ public class ValueNoiseGen implements NoiseGenerator {
                 ys) * (1 / (1.5f * 1.5f));
     }
 
-    private float singleValueCubic3D(int seed, float x, float y, float z) {
-        int x1 = FastFloor(x);
-        int y1 = FastFloor(y);
-        int z1 = FastFloor(z);
+    private float singleValueCubic3D(int seed, double x, double y, double z) {
+        long cellX = (long) Math.floor(x);
+        long cellY = (long) Math.floor(y);
+        long cellZ = (long) Math.floor(z);
+        int x1 = (int) cellX;
+        int y1 = (int) cellY;
+        int z1 = (int) cellZ;
 
-        float xs = x - x1;
-        float ys = y - y1;
-        float zs = z - z1;
+        float xs = (float) (x - cellX);
+        float ys = (float) (y - cellY);
+        float zs = (float) (z - cellZ);
 
         x1 *= PrimeX;
         y1 *= PrimeY;

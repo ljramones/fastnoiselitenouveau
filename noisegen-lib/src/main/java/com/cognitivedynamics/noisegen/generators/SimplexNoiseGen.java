@@ -41,27 +41,49 @@ public class SimplexNoiseGen implements NoiseGenerator {
         this.useSmooth = useSmooth;
     }
 
+    /** Coordinate skew used before sampling the 2D simplex lattice. */
+    public static double skew2D(double x, double y) {
+        return (x + y) * ((Math.sqrt(3.0) - 1) * 0.5);
+    }
+
+    /** Default 3D OpenSimplex rotation reflects each axis about this value. */
+    public static double rotation3D(double x, double y, double z) {
+        return (x + y + z) * (2.0 / 3.0);
+    }
+
     @Override
     public float single2D(int seed, float x, float y) {
+        return single2D(seed, (double) x, y);
+    }
+
+    @Override
+    public float single2D(int seed, double x, double y) {
         return useSmooth ? singleOpenSimplex2S2D(seed, x, y) : singleSimplex2D(seed, x, y);
     }
 
     @Override
     public float single3D(int seed, float x, float y, float z) {
+        return single3D(seed, (double) x, y, z);
+    }
+
+    @Override
+    public float single3D(int seed, double x, double y, double z) {
         return useSmooth ? singleOpenSimplex2S3D(seed, x, y, z) : singleOpenSimplex2_3D(seed, x, y, z);
     }
 
     // ==================== 2D OpenSimplex2 (Simplex) ====================
 
-    private float singleSimplex2D(int seed, float x, float y) {
+    private float singleSimplex2D(int seed, double x, double y) {
         // 2D OpenSimplex2 case uses the same algorithm as ordinary Simplex.
         final float SQRT3 = 1.7320508075688772935274463415059f;
         final float G2 = (3 - SQRT3) / 6;
 
-        int i = FastFloor(x);
-        int j = FastFloor(y);
-        float xi = x - i;
-        float yi = y - j;
+        long cellX = (long) Math.floor(x);
+        long cellY = (long) Math.floor(y);
+        int i = (int) cellX;
+        int j = (int) cellY;
+        float xi = (float) (x - cellX);
+        float yi = (float) (y - cellY);
 
         float t = (xi + yi) * G2;
         float x0 = xi - t;
@@ -109,14 +131,17 @@ public class SimplexNoiseGen implements NoiseGenerator {
 
     // ==================== 3D OpenSimplex2 ====================
 
-    private float singleOpenSimplex2_3D(int seed, float x, float y, float z) {
+    private float singleOpenSimplex2_3D(int seed, double x, double y, double z) {
         // 3D OpenSimplex2 case uses two offset rotated cube grids.
-        int i = FastRound(x);
-        int j = FastRound(y);
-        int k = FastRound(z);
-        float x0 = x - i;
-        float y0 = y - j;
-        float z0 = z - k;
+        long cellX = roundLattice(x);
+        long cellY = roundLattice(y);
+        long cellZ = roundLattice(z);
+        int i = (int) cellX;
+        int j = (int) cellY;
+        int k = (int) cellZ;
+        float x0 = (float) (x - cellX);
+        float y0 = (float) (y - cellY);
+        float z0 = (float) (z - cellZ);
 
         int xNSign = (int) (-1.0f - x0) | 1;
         int yNSign = (int) (-1.0f - y0) | 1;
@@ -186,15 +211,17 @@ public class SimplexNoiseGen implements NoiseGenerator {
 
     // ==================== 2D OpenSimplex2S ====================
 
-    private float singleOpenSimplex2S2D(int seed, float x, float y) {
+    private float singleOpenSimplex2S2D(int seed, double x, double y) {
         // 2D OpenSimplex2S case is a modified 2D simplex noise.
         final float SQRT3 = 1.7320508075688772935274463415059f;
         final float G2 = (3 - SQRT3) / 6;
 
-        int i = FastFloor(x);
-        int j = FastFloor(y);
-        float xi = x - i;
-        float yi = y - j;
+        long cellX = (long) Math.floor(x);
+        long cellY = (long) Math.floor(y);
+        int i = (int) cellX;
+        int j = (int) cellY;
+        float xi = (float) (x - cellX);
+        float yi = (float) (y - cellY);
 
         i *= PrimeX;
         j *= PrimeY;
@@ -286,14 +313,17 @@ public class SimplexNoiseGen implements NoiseGenerator {
 
     // ==================== 3D OpenSimplex2S ====================
 
-    private float singleOpenSimplex2S3D(int seed, float x, float y, float z) {
+    private float singleOpenSimplex2S3D(int seed, double x, double y, double z) {
         // 3D OpenSimplex2S case uses two offset rotated cube grids.
-        int i = FastFloor(x);
-        int j = FastFloor(y);
-        int k = FastFloor(z);
-        float xi = x - i;
-        float yi = y - j;
-        float zi = z - k;
+        long cellX = (long) Math.floor(x);
+        long cellY = (long) Math.floor(y);
+        long cellZ = (long) Math.floor(z);
+        int i = (int) cellX;
+        int j = (int) cellY;
+        int k = (int) cellZ;
+        float xi = (float) (x - cellX);
+        float yi = (float) (y - cellY);
+        float zi = (float) (z - cellZ);
 
         i *= PrimeX;
         j *= PrimeY;

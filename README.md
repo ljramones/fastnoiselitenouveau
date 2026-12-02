@@ -32,7 +32,7 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 25)
 mvn -pl preview-tool javafx:run
 ```
 
-**Requirements:** JDK 25 with JavaFX 25 (preview tool only; library works with Java 17+)
+The project requires JDK 25. Maven supplies JavaFX 25 for the preview tool and samples.
 
 ### UI Overview
 
@@ -190,7 +190,7 @@ Run benchmarks with:
 mvn compile test-compile exec:java
 ```
 
-Example results (Apple M4 Max, 128GB unified memory, Java 17):
+Historical benchmark results measured on an Apple M4 Max with 128 GB of unified memory using Java 17.
 
 ### Core Noise Types
 
@@ -390,22 +390,25 @@ float[] velocity = turbulence.curl3D(x, y, z);
 
 ```bash
 mvn clean compile    # Compile
-mvn test             # Run all tests (697 tests)
+mvn test             # Run all tests
 mvn package          # Build JAR
 mvn install          # Install to local repo (needed for preview-tool)
 ```
 
-**Note:** This is a multi-module Maven project:
-- `noisegen-lib` - The core noise library (Java 17+)
-- `preview-tool` - The JavaFX preview application (Java 25+)
-- `samples` - Sample applications demonstrating real-world usage (Java 25+)
+All three Maven modules target JDK 25.
+
+- `noisegen-lib` — Core noise library
+- `preview-tool` — JavaFX preview application
+- `samples` — JavaFX sample applications
 
 To build only the library:
 ```bash
 mvn -pl noisegen-lib package
 ```
 
-Library requires Java 17+. Preview tool and samples require JDK 25 with JavaFX 25.
+### Compatibility with v1.2.0
+
+Seeded output changes in the current sources. The 4D simplex hash uses all 32 seed bits, which also changes tiled textures. Graph simplex sources use the same coordinate transforms as the facade. Sampling retains double precision through lattice lookup, including across the former domain boundaries. Chunked noise inherits its generator’s seed. Wavelet sampling preserves local variation with large seeds, 4D FBm, Ridged, and PingPong honor octave weights, and graph dithering is repeatable at a given coordinate. Applications that persist seeds to recreate existing worlds can pin v1.2.0 or migrate their generated assets.
 
 ---
 
@@ -720,7 +723,7 @@ float value = sparse.getNoise(x, y);
 
 ## Noise Derivatives
 
-*(Extension)* - Analytical gradients for lighting and normal maps.
+Plain 2D OpenSimplex2 supports analytical world-space gradients. Other configurations and 3D sampling use central differences of the configured field.
 
 ```java
 import com.cognitivedynamics.noisegen.derivatives.NoiseDerivatives;

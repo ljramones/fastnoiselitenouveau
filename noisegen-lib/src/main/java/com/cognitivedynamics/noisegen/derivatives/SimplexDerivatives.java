@@ -1,5 +1,7 @@
 package com.cognitivedynamics.noisegen.derivatives;
 
+import com.cognitivedynamics.noisegen.generators.SimplexNoiseGen;
+
 import static com.cognitivedynamics.noisegen.NoiseGradients.*;
 import static com.cognitivedynamics.noisegen.NoiseUtils.*;
 
@@ -19,7 +21,6 @@ public class SimplexDerivatives {
     private final int seed;
 
     // Skewing factors for 2D simplex
-    private static final float F2 = 0.5f * ((float) Math.sqrt(3.0) - 1.0f);
     private static final float G2 = (3.0f - (float) Math.sqrt(3.0)) / 6.0f;
 
     // Skewing factors for 3D simplex
@@ -39,19 +40,19 @@ public class SimplexDerivatives {
      * @return NoiseWithGradient2D containing value and partial derivatives
      */
     public NoiseDerivatives.NoiseWithGradient2D evaluate2D(int seed, float x, float y) {
-        // Skew input space to determine simplex cell
-        float s = (x + y) * F2;
-        int i = FastFloor(x + s);
-        int j = FastFloor(y + s);
+        return evaluate2D(seed, x, y, 70f);
+    }
 
-        // Unskew cell origin back to (x, y) space
-        float t = (i + j) * G2;
-        float X0 = i - t;
-        float Y0 = j - t;
-
-        // Distance from cell origin
-        float x0 = x - X0;
-        float y0 = y - Y0;
+    NoiseDerivatives.NoiseWithGradient2D evaluate2D(int seed, double x, double y, float scale) {
+        double skew = SimplexNoiseGen.skew2D(x, y);
+        double sx = x + skew;
+        double sy = y + skew;
+        long cellX = (long) Math.floor(sx);
+        long cellY = (long) Math.floor(sy);
+        int i = (int) cellX, j = (int) cellY;
+        float fx = (float) (sx - cellX), fy = (float) (sy - cellY);
+        float unskew = (fx + fy) * G2;
+        float x0 = fx - unskew, y0 = fy - unskew;
 
         // Determine which simplex we're in
         int i1, j1;
@@ -133,7 +134,6 @@ public class SimplexDerivatives {
         }
 
         // Scale to [-1, 1] range (approximate)
-        float scale = 70.0f;
         return new NoiseDerivatives.NoiseWithGradient2D(
             value * scale,
             dx * scale,

@@ -123,6 +123,20 @@ public class TurbulenceNoise {
         return sum / maxValue;
     }
 
+    /** Four-dimensional turbulence for evolving volumetric fields. */
+    public float perlinTurbulence(float x, float y, float z, float w, int octaves) {
+        int seed = noise.GetSeed();
+        float sum = 0, totalAmplitude = 0, amplitude = 1, freq = frequency;
+        for (int i = 0; i < octaves; i++) {
+            float n = noise.getNoiseWithSeed(seed + i * 31, x * freq, y * freq, z * freq, w * freq);
+            sum += Math.abs(n) * amplitude;
+            totalAmplitude += amplitude;
+            amplitude *= persistence;
+            freq *= lacunarity;
+        }
+        return sum / totalAmplitude;
+    }
+
     // ==================== Curl Noise ====================
 
     /**

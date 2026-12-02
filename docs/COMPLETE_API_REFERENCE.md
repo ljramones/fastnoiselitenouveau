@@ -538,7 +538,8 @@ byte[] normalMap = deriv.generateNormalMapRGB(
 ### Configuration
 
 ```java
-// Use analytical derivatives (faster, default)
+// Prefer analytical gradients for plain 2D OpenSimplex2 (default).
+// Other configurations and 3D use numerical derivatives of the configured field.
 deriv.setUseAnalytical(true);
 
 // Use numerical derivatives (fallback, works with any noise)

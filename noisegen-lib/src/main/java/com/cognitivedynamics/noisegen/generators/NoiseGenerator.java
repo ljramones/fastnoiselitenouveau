@@ -48,6 +48,21 @@ public interface NoiseGenerator {
         throw new UnsupportedOperationException("4D noise not supported by this generator");
     }
 
+    /** Sample double coordinates. Built-in lattice generators retain precision through cell lookup. */
+    default float single2D(int seed, double x, double y) {
+        return single2D(seed, (float) x, (float) y);
+    }
+
+    /** Sample double coordinates. Built-in lattice generators retain precision through cell lookup. */
+    default float single3D(int seed, double x, double y, double z) {
+        return single3D(seed, (float) x, (float) y, (float) z);
+    }
+
+    /** Sample double coordinates. Built-in lattice generators retain precision through cell lookup. */
+    default float single4D(int seed, double x, double y, double z, double w) {
+        return single4D(seed, (float) x, (float) y, (float) z, (float) w);
+    }
+
     /**
      * Check if this generator supports 4D noise.
      *

@@ -47,6 +47,23 @@ public final class SimplexSourceNode extends SourceNode {
     }
 
     @Override
+    public double evaluate2D(int seed, double x, double y) {
+        x *= frequency;
+        y *= frequency;
+        double skew = SimplexNoiseGen.skew2D(x, y);
+        return generator.single2D(seed, x + skew, y + skew);
+    }
+
+    @Override
+    public double evaluate3D(int seed, double x, double y, double z) {
+        x *= frequency;
+        y *= frequency;
+        z *= frequency;
+        double rotation = SimplexNoiseGen.rotation3D(x, y, z);
+        return generator.single3D(seed, rotation - x, rotation - y, rotation - z);
+    }
+
+    @Override
     protected NoiseGenerator getGenerator() {
         return generator;
     }

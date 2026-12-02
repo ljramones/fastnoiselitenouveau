@@ -585,16 +585,15 @@ class SpatialNoiseTest {
             // Use chunked noise for large world coordinates
             ChunkedNoise chunked = new ChunkedNoise(baseNoise, 10000.0);
 
-            // The chunked noise modifies the base noise's seed
-            // so we can still use LOD on top
-
             double worldX = 1_000_000.0;
             double worldY = 2_000_000.0;
             float distance = 500f;
 
             // Sample with chunking
+            int seed = baseNoise.GetSeed();
             float value = chunked.getNoise(worldX, worldY);
-
+            assertEquals(seed, baseNoise.GetSeed());
+            assertTrue(Float.isFinite(new LODNoise(baseNoise, 6).getNoise(12, 34, distance)));
             assertFalse(Float.isNaN(value));
         }
 

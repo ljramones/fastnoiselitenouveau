@@ -32,11 +32,18 @@ public class PerlinNoiseGen implements NoiseGenerator {
 
     @Override
     public float single2D(int seed, float x, float y) {
-        int x0 = FastFloor(x);
-        int y0 = FastFloor(y);
+        return single2D(seed, (double) x, y);
+    }
 
-        float xd0 = x - x0;
-        float yd0 = y - y0;
+    @Override
+    public float single2D(int seed, double x, double y) {
+        long cellX = (long) Math.floor(x);
+        long cellY = (long) Math.floor(y);
+        int x0 = (int) cellX;
+        int y0 = (int) cellY;
+
+        float xd0 = (float) (x - cellX);
+        float yd0 = (float) (y - cellY);
         float xd1 = xd0 - 1;
         float yd1 = yd0 - 1;
 
@@ -56,13 +63,21 @@ public class PerlinNoiseGen implements NoiseGenerator {
 
     @Override
     public float single3D(int seed, float x, float y, float z) {
-        int x0 = FastFloor(x);
-        int y0 = FastFloor(y);
-        int z0 = FastFloor(z);
+        return single3D(seed, (double) x, y, z);
+    }
 
-        float xd0 = x - x0;
-        float yd0 = y - y0;
-        float zd0 = z - z0;
+    @Override
+    public float single3D(int seed, double x, double y, double z) {
+        long cellX = (long) Math.floor(x);
+        long cellY = (long) Math.floor(y);
+        long cellZ = (long) Math.floor(z);
+        int x0 = (int) cellX;
+        int y0 = (int) cellY;
+        int z0 = (int) cellZ;
+
+        float xd0 = (float) (x - cellX);
+        float yd0 = (float) (y - cellY);
+        float zd0 = (float) (z - cellZ);
         float xd1 = xd0 - 1;
         float yd1 = yd0 - 1;
         float zd1 = zd0 - 1;

@@ -1,8 +1,7 @@
 package com.cognitivedynamics.noisegen.samples.multibiome;
 
 import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.image.PixelWriter;
+import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
 
@@ -20,118 +19,74 @@ public class TerrainRenderer {
         this.terrain = terrain;
     }
 
-    /**
-     * Render the terrain to a canvas with biome coloring.
-     *
-     * @param canvas  Target canvas
-     * @param startX  World X coordinate of top-left corner
-     * @param startY  World Y coordinate of top-left corner
-     * @param scale   World units per pixel
-     */
     public void renderBiome(Canvas canvas, double startX, double startY, double scale) {
-        int width = (int) canvas.getWidth();
-        int height = (int) canvas.getHeight();
-
-        WritableImage image = new WritableImage(width, height);
-        PixelWriter writer = image.getPixelWriter();
-
-        for (int py = 0; py < height; py++) {
-            double worldY = startY + py * scale;
-            for (int px = 0; px < width; px++) {
-                double worldX = startX + px * scale;
-                double elevation = terrain.getHeight(worldX, worldY);
-                BiomeType biome = BiomeType.fromElevation(elevation);
-                Color color = biome.getShadedColor(elevation);
-                writer.setColor(px, py, color);
-            }
-        }
-
-        GraphicsContext gc = canvas.getGraphicsContext2D();
-        gc.drawImage(image, 0, 0);
+        draw(canvas, MultiBiomeApp.RenderMode.BIOME, startX, startY, scale);
     }
 
-    /**
-     * Render only the continental layer for visualization.
-     */
     public void renderContinental(Canvas canvas, double startX, double startY, double scale) {
-        renderLayer(canvas, startX, startY, scale, LayerType.CONTINENTAL);
+        draw(canvas, MultiBiomeApp.RenderMode.CONTINENTAL, startX, startY, scale);
     }
 
-    /**
-     * Render only the mountain layer for visualization.
-     */
     public void renderMountains(Canvas canvas, double startX, double startY, double scale) {
-        renderLayer(canvas, startX, startY, scale, LayerType.MOUNTAINS);
+        draw(canvas, MultiBiomeApp.RenderMode.MOUNTAINS, startX, startY, scale);
     }
 
-    /**
-     * Render only the hills layer for visualization.
-     */
     public void renderHills(Canvas canvas, double startX, double startY, double scale) {
-        renderLayer(canvas, startX, startY, scale, LayerType.HILLS);
+        draw(canvas, MultiBiomeApp.RenderMode.HILLS, startX, startY, scale);
     }
 
-    /**
-     * Render only the detail layer for visualization.
-     */
     public void renderDetail(Canvas canvas, double startX, double startY, double scale) {
-        renderLayer(canvas, startX, startY, scale, LayerType.DETAIL);
+        draw(canvas, MultiBiomeApp.RenderMode.DETAIL, startX, startY, scale);
     }
 
-    /**
-     * Render a grayscale heightmap.
-     */
     public void renderGrayscale(Canvas canvas, double startX, double startY, double scale) {
-        int width = (int) canvas.getWidth();
-        int height = (int) canvas.getHeight();
-
-        WritableImage image = new WritableImage(width, height);
-        PixelWriter writer = image.getPixelWriter();
-
-        for (int py = 0; py < height; py++) {
-            double worldY = startY + py * scale;
-            for (int px = 0; px < width; px++) {
-                double worldX = startX + px * scale;
-                double elevation = terrain.getHeight(worldX, worldY);
-                // Map [-1, 1] to [0, 1]
-                double normalized = (elevation + 1.0) * 0.5;
-                normalized = Math.max(0, Math.min(1, normalized));
-                Color color = Color.gray(normalized);
-                writer.setColor(px, py, color);
-            }
-        }
-
-        GraphicsContext gc = canvas.getGraphicsContext2D();
-        gc.drawImage(image, 0, 0);
+        draw(canvas, MultiBiomeApp.RenderMode.GRAYSCALE, startX, startY, scale);
     }
 
-    private void renderLayer(Canvas canvas, double startX, double startY, double scale, LayerType layer) {
-        int width = (int) canvas.getWidth();
-        int height = (int) canvas.getHeight();
+    private void draw(Canvas canvas, MultiBiomeApp.RenderMode mode, double x, double y, double scale) {
+        int width = (int) canvas.getWidth(), height = (int) canvas.getHeight();
+        int[] pixels = render(mode, width, height, x, y, scale);
+        if (pixels != null) display(canvas, width, height, pixels);
+    }
 
+    static void display(Canvas canvas, int width, int height, int[] pixels) {
         WritableImage image = new WritableImage(width, height);
-        PixelWriter writer = image.getPixelWriter();
+        image.getPixelWriter().setPixels(0, 0, width, height, PixelFormat.getIntArgbInstance(), pixels, 0, width);
+        canvas.getGraphicsContext2D().drawImage(image, 0, 0);
+    }
 
+    /** Computes pixels on the render thread. Only a completed buffer is presented. */
+    int[] render(MultiBiomeApp.RenderMode mode, int width, int height,
+                         double startX, double startY, double scale) {
+        int[] pixels = new int[width * height];
+        int index = 0;
         for (int py = 0; py < height; py++) {
-            double worldY = startY + py * scale;
+            if (Thread.currentThread().isInterrupted()) return null;
+            double y = startY + py * scale;
             for (int px = 0; px < width; px++) {
-                double worldX = startX + px * scale;
-                double value = switch (layer) {
-                    case CONTINENTAL -> terrain.getContinentalValue(worldX, worldY);
-                    case MOUNTAINS -> terrain.getMountainValue(worldX, worldY);
-                    case HILLS -> terrain.getHillsValue(worldX, worldY);
-                    case DETAIL -> terrain.getDetailValue(worldX, worldY);
+                double x = startX + px * scale;
+                Color color = switch (mode) {
+                    case BIOME -> {
+                        double elevation = terrain.getHeight(x, y);
+                        yield BiomeType.fromElevation(elevation).getShadedColor(elevation);
+                    }
+                    case GRAYSCALE -> Color.gray(normalize(terrain.getHeight(x, y)));
+                    case CONTINENTAL -> LayerType.CONTINENTAL.colorize(normalize(terrain.getContinentalValue(x, y)));
+                    case MOUNTAINS -> LayerType.MOUNTAINS.colorize(normalize(terrain.getMountainValue(x, y)));
+                    case HILLS -> LayerType.HILLS.colorize(normalize(terrain.getHillsValue(x, y)));
+                    case DETAIL -> LayerType.DETAIL.colorize(normalize(terrain.getDetailValue(x, y)));
                 };
-                // Map [-1, 1] to [0, 1]
-                double normalized = (value + 1.0) * 0.5;
-                normalized = Math.max(0, Math.min(1, normalized));
-                Color color = layer.colorize(normalized);
-                writer.setColor(px, py, color);
+                int red = (int) Math.round(color.getRed() * 255);
+                int green = (int) Math.round(color.getGreen() * 255);
+                int blue = (int) Math.round(color.getBlue() * 255);
+                pixels[index++] = 0xff000000 | (red << 16) | (green << 8) | blue;
             }
         }
+        return pixels;
+    }
 
-        GraphicsContext gc = canvas.getGraphicsContext2D();
-        gc.drawImage(image, 0, 0);
+    private static double normalize(double value) {
+        return Math.max(0, Math.min(1, (value + 1) * 0.5));
     }
 
     /**

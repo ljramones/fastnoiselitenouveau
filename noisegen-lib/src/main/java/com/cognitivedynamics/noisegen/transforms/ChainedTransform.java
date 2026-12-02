@@ -77,6 +77,14 @@ public class ChainedTransform implements NoiseTransform {
     }
 
     @Override
+    public float applyAt(float value, int seed, double x, double y, double z, double w) {
+        for (NoiseTransform transform : transforms) {
+            value = transform.applyAt(value, seed, x, y, z, w);
+        }
+        return value;
+    }
+
+    @Override
     public String getDescription() {
         StringBuilder sb = new StringBuilder("ChainedTransform[");
         for (int i = 0; i < transforms.size(); i++) {

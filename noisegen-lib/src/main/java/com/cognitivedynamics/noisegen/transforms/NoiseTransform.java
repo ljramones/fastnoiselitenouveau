@@ -32,6 +32,11 @@ public interface NoiseTransform {
      */
     float apply(float value);
 
+    /** Apply at a seeded sample position. Stateless transforms use their ordinary value mapping. */
+    default float applyAt(float value, int seed, double x, double y, double z, double w) {
+        return apply(value);
+    }
+
     /**
      * Get a description of this transform for debugging/logging.
      *

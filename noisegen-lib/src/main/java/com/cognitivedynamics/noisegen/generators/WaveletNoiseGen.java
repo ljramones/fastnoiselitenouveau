@@ -208,21 +208,26 @@ public class WaveletNoiseGen implements NoiseGenerator {
     @Override
     public float single2D(int seed, float x, float y) {
         // Add seed offset for variation
-        float offset = seed * 1000.5f;
+        float offset = seedOffset(seed);
         return sample2D(x + offset, y + offset);
     }
 
     @Override
     public float single3D(int seed, float x, float y, float z) {
-        float offset = seed * 1000.5f;
+        float offset = seedOffset(seed);
         return sample3D(x + offset, y + offset, z + offset);
     }
 
     @Override
     public float single4D(int seed, float x, float y, float z, float w) {
         // 4D wavelet noise is very expensive - use 3D with w offset
-        float offset = seed * 1000.5f;
+        float offset = seedOffset(seed);
         return sample3D(x + offset + w * 0.7071f, y + offset + w * 0.7071f, z + offset);
+    }
+
+    private float seedOffset(int sampleSeed) {
+        // The tile is periodic. Reduce the exact half-integer phase before adding coordinates.
+        return Math.floorMod(sampleSeed * 2001L, 2L * tileSize) * 0.5f;
     }
 
     @Override

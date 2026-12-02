@@ -98,19 +98,7 @@ public class TiledNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(float x, float y) {
-        // Convert to angles around the torus
-        float angleX = (x / tileWidth) * TWO_PI;
-        float angleY = (y / tileHeight) * TWO_PI;
-
-        // Sample on 4D torus surface
-        // The torus is parameterized as:
-        // (rx*cos(ax), rx*sin(ax), ry*cos(ay), ry*sin(ay))
-        float nx = radiusX * (float) Math.cos(angleX);
-        float ny = radiusX * (float) Math.sin(angleX);
-        float nz = radiusY * (float) Math.cos(angleY);
-        float nw = radiusY * (float) Math.sin(angleY);
-
-        return noise.GetNoise(nx, ny, nz, nw);
+        return getNoise(x, y, 0f, 0f);
     }
 
     /**
@@ -165,14 +153,19 @@ public class TiledNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise2DWithZ(float x, float y, float z) {
+        return getNoise(x, y, z, 0f);
+    }
+
+    /** Sample a tileable XY plane at the supplied depth and time offsets. */
+    public float getNoise(float x, float y, float z, float w) {
         float angleX = (x / tileWidth) * TWO_PI;
         float angleY = (y / tileHeight) * TWO_PI;
 
-        // 4D torus in XY, with Z as offset
+        // Translate the XY torus through the last two dimensions.
         float nx = radiusX * (float) Math.cos(angleX);
         float ny = radiusX * (float) Math.sin(angleX);
         float nz = radiusY * (float) Math.cos(angleY) + z;
-        float nw = radiusY * (float) Math.sin(angleY);
+        float nw = radiusY * (float) Math.sin(angleY) + w;
 
         return noise.GetNoise(nx, ny, nz, nw);
     }

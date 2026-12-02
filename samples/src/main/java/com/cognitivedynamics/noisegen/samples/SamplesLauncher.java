@@ -127,6 +127,13 @@ public class SamplesLauncher extends Application {
         try {
             Stage stage = new Stage();
             Application app = appClass.getDeclaredConstructor().newInstance();
+            stage.setOnHidden(event -> {
+                try {
+                    app.stop();
+                } catch (Exception failure) {
+                    failure.printStackTrace();
+                }
+            });
             app.start(stage);
         } catch (Exception e) {
             e.printStackTrace();

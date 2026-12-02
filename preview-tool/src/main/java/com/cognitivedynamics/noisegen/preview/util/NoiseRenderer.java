@@ -1,20 +1,14 @@
 package com.cognitivedynamics.noisegen.preview.util;
 
-import com.cognitivedynamics.noisegen.FastNoiseLite;
-import com.cognitivedynamics.noisegen.Vector2;
-import com.cognitivedynamics.noisegen.Vector3;
-import com.cognitivedynamics.noisegen.transforms.NoiseTransform;
-import com.cognitivedynamics.noisegen.spatial.*;
 import com.cognitivedynamics.noisegen.preview.model.NoisePreviewModel;
 import com.cognitivedynamics.noisegen.preview.model.NoisePreviewModel.*;
 
 import javafx.application.Platform;
-import javafx.scene.image.PixelWriter;
+import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
 
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -22,23 +16,31 @@ import java.util.function.Consumer;
  */
 public class NoiseRenderer {
 
-    private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "NoiseRenderer");
-        t.setDaemon(true);
-        return t;
+    private final ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, task -> {
+        Thread thread = new Thread(task, "NoiseRenderer");
+        thread.setDaemon(true);
+        return thread;
     });
-
-    private final ScheduledExecutorService debounceExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "NoiseRenderer-Debounce");
-        t.setDaemon(true);
-        return t;
-    });
-
-    private final AtomicBoolean renderPending = new AtomicBoolean(false);
-    private ScheduledFuture<?> pendingRender;
+    private final Consumer<Runnable> present;
     private Future<?> currentRender;
+    private long generation;
 
-    private static final long DEBOUNCE_MS = 50;
+    public NoiseRenderer() {
+        this(Platform::runLater);
+    }
+
+    NoiseRenderer(Consumer<Runnable> present) {
+        this.present = present;
+        executor.setRemoveOnCancelPolicy(true);
+    }
+
+    private record Frame(int width, int height, double offsetX, double offsetY, double zoom,
+                         ColorGradient gradient, Sampler sampler) {
+        Frame(NoisePreviewModel model) {
+            this(model.getCanvasWidth(), model.getCanvasHeight(), model.getViewOffsetX(),
+                    model.getViewOffsetY(), model.getZoom(), model.getColorGradient(), model.createSampler());
+        }
+    }
 
     private Consumer<WritableImage> onRenderComplete;
     private Consumer<RenderStats> onStatsUpdate;
@@ -59,191 +61,69 @@ public class NoiseRenderer {
         this.onStatsUpdate = callback;
     }
 
-    /**
-     * Request a render with debouncing.
-     * Multiple rapid calls will be coalesced.
-     */
+    /** Called on the FX thread. A settings change supersedes any older frame. */
     public void requestRender(NoisePreviewModel model) {
-        synchronized (this) {
-            if (pendingRender != null && !pendingRender.isDone()) {
-                pendingRender.cancel(false);
-            }
-
-            pendingRender = debounceExecutor.schedule(() -> {
-                executeRender(model);
-            }, DEBOUNCE_MS, TimeUnit.MILLISECONDS);
-        }
+        if (currentRender != null) currentRender.cancel(true);
+        schedule(model, 50);
     }
 
-    /**
-     * Request immediate render without debouncing.
-     */
+    /** Drop animation pulses while a complete frame is being rendered or awaiting presentation. */
     public void renderImmediate(NoisePreviewModel model) {
-        executeRender(model);
+        if (currentRender == null) schedule(model, 0);
     }
 
-    private void executeRender(NoisePreviewModel model) {
-        // Cancel any in-progress render
-        if (currentRender != null && !currentRender.isDone()) {
-            currentRender.cancel(true);
-        }
-
-        currentRender = executor.submit(() -> {
+    private void schedule(NoisePreviewModel model, int delayMillis) {
+        if (executor.isShutdown()) return;
+        long id = ++generation;
+        Frame frame = new Frame(model);
+        currentRender = executor.schedule(() -> {
             try {
-                doRender(model);
-            } catch (Exception e) {
-                if (!(e instanceof InterruptedException)) {
-                    e.printStackTrace();
-                }
+                render(frame, id);
+            } catch (RuntimeException failure) {
+                present.accept(() -> {
+                    if (id == generation) {
+                        currentRender = null;
+                        throw failure;
+                    }
+                });
             }
-        });
+        }, delayMillis, TimeUnit.MILLISECONDS);
     }
 
-    private void doRender(NoisePreviewModel model) {
-        int width = model.getCanvasWidth();
-        int height = model.getCanvasHeight();
-
-        WritableImage image = new WritableImage(width, height);
-        PixelWriter writer = image.getPixelWriter();
-
-        // Configure noise
-        FastNoiseLite noise = new FastNoiseLite();
-        model.configureNoise(noise);
-
-        // Build transform pipeline
-        NoiseTransform transform = model.buildTransformPipeline();
-
-        // Get visualization settings
-        VisualizationMode vizMode = model.getVisualizationMode();
-        ColorGradient gradient = model.getColorGradient();
-        double zSlice = model.getZSlice();
-        double wTime = model.getWTime();
-        double offsetX = model.getViewOffsetX();
-        double offsetY = model.getViewOffsetY();
-        double zoom = model.getZoom();
-        boolean domainWarp = model.isDomainWarpEnabled();
-
-        // Get spatial mode settings
-        SpatialMode spatialMode = model.getSpatialMode();
-
-        // Statistics tracking
-        double min = Double.MAX_VALUE;
-        double max = -Double.MAX_VALUE;
-        double sum = 0;
-
-        long startTime = System.nanoTime();
-
-        // Render based on spatial mode
-        if (spatialMode == SpatialMode.TILED) {
-            // Tiled noise for seamless preview
-            renderTiled(model, noise, transform, writer, width, height,
-                    vizMode, zSlice, wTime, offsetX, offsetY, zoom, domainWarp);
-        } else {
-            // Standard rendering
-            for (int py = 0; py < height && !Thread.interrupted(); py++) {
-                for (int px = 0; px < width; px++) {
-                    // Transform pixel to world coordinates
-                    double wx = (px - width / 2.0) / zoom + offsetX;
-                    double wy = (py - height / 2.0) / zoom + offsetY;
-
-                    float value;
-
-                    if (domainWarp) {
-                        // Apply domain warp
-                        if (vizMode == VisualizationMode.MODE_2D) {
-                            Vector2 coord = new Vector2((float) wx, (float) wy);
-                            noise.DomainWarp(coord);
-                            value = noise.GetNoise(coord.x, coord.y);
-                        } else {
-                            Vector3 coord = new Vector3((float) wx, (float) wy, (float) zSlice);
-                            noise.DomainWarp(coord);
-                            if (vizMode == VisualizationMode.MODE_4D_ANIM) {
-                                value = noise.GetNoise(coord.x, coord.y, coord.z, (float) wTime);
-                            } else {
-                                value = noise.GetNoise(coord.x, coord.y, coord.z);
-                            }
-                        }
-                    } else {
-                        // Standard noise lookup
-                        value = switch (vizMode) {
-                            case MODE_2D -> noise.GetNoise((float) wx, (float) wy);
-                            case MODE_3D_SLICE -> noise.GetNoise((float) wx, (float) wy, (float) zSlice);
-                            case MODE_4D_ANIM -> noise.GetNoise((float) wx, (float) wy, (float) zSlice, (float) wTime);
-                        };
-                    }
-
-                    // Apply transforms
-                    if (transform != null) {
-                        value = transform.apply(value);
-                    }
-
-                    // Track statistics
-                    if (value < min) min = value;
-                    if (value > max) max = value;
-                    sum += value;
-
-                    // Convert to color
-                    Color color = valueToColor(value, gradient);
-                    writer.setColor(px, py, color);
-                }
+    private void render(Frame frame, long id) {
+        long start = System.nanoTime();
+        byte[] rgb = new byte[frame.width() * frame.height() * 3];
+        int index = 0;
+        double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY, sum = 0;
+        for (int py = 0; py < frame.height(); py++) {
+            if (Thread.currentThread().isInterrupted()) return;
+            double worldY = (py - frame.height() / 2.0) / frame.zoom() + frame.offsetY();
+            for (int px = 0; px < frame.width(); px++) {
+                double worldX = (px - frame.width() / 2.0) / frame.zoom() + frame.offsetX();
+                float value = frame.sampler().sample(worldX, worldY);
+                min = Math.min(min, value);
+                max = Math.max(max, value);
+                sum += value;
+                Color color = valueToColor(value, frame.gradient());
+                rgb[index++] = (byte) Math.round(color.getRed() * 255);
+                rgb[index++] = (byte) Math.round(color.getGreen() * 255);
+                rgb[index++] = (byte) Math.round(color.getBlue() * 255);
             }
         }
-
-        long endTime = System.nanoTime();
-        double timeMs = (endTime - startTime) / 1_000_000.0;
-        double totalPoints = width * height;
-        double pointsPerSecond = totalPoints / (timeMs / 1000.0);
-        double avg = sum / totalPoints;
-
-        // Calculate actual stats for tiled mode
-        if (spatialMode == SpatialMode.TILED) {
-            // Recalculate stats by sampling
-            min = -1.0;
-            max = 1.0;
-            avg = 0.0;
-        }
-
-        // Notify on JavaFX thread
-        final double fMin = min, fMax = max, fAvg = avg;
-        final RenderStats stats = new RenderStats(fMin, fMax, fAvg, timeMs, pointsPerSecond);
-
-        Platform.runLater(() -> {
+        double timeMs = (System.nanoTime() - start) / 1_000_000.0;
+        double pixels = (double) frame.width() * frame.height();
+        RenderStats stats = new RenderStats(min, max, sum / pixels, timeMs, pixels * 1000 / timeMs);
+        present.accept(() -> {
+            if (id != generation) return;
+            currentRender = null;
             if (onRenderComplete != null) {
+                WritableImage image = new WritableImage(frame.width(), frame.height());
+                image.getPixelWriter().setPixels(0, 0, frame.width(), frame.height(),
+                        PixelFormat.getByteRgbInstance(), rgb, 0, frame.width() * 3);
                 onRenderComplete.accept(image);
             }
-            if (onStatsUpdate != null) {
-                onStatsUpdate.accept(stats);
-            }
+            if (onStatsUpdate != null) onStatsUpdate.accept(stats);
         });
-    }
-
-    private void renderTiled(NoisePreviewModel model, FastNoiseLite noise,
-                             NoiseTransform transform, PixelWriter writer,
-                             int width, int height, VisualizationMode vizMode,
-                             double zSlice, double wTime, double offsetX, double offsetY,
-                             double zoom, boolean domainWarp) {
-        TiledNoise tiled = new TiledNoise(noise, model.getTileWidth(), model.getTileHeight());
-
-        for (int py = 0; py < height && !Thread.interrupted(); py++) {
-            for (int px = 0; px < width; px++) {
-                double wx = (px - width / 2.0) / zoom + offsetX;
-                double wy = (py - height / 2.0) / zoom + offsetY;
-
-                float value;
-                if (vizMode == VisualizationMode.MODE_2D) {
-                    value = tiled.getNoise((float) wx, (float) wy);
-                } else {
-                    value = tiled.getNoise((float) wx, (float) wy, (float) zSlice);
-                }
-
-                if (transform != null) {
-                    value = transform.apply(value);
-                }
-
-                Color color = valueToColor(value, model.getColorGradient());
-                writer.setColor(px, py, color);
-            }
-        }
     }
 
     /**
@@ -314,7 +194,8 @@ public class NoiseRenderer {
      * Shutdown the renderer.
      */
     public void shutdown() {
+        generation++;
+        if (currentRender != null) currentRender.cancel(true);
         executor.shutdownNow();
-        debounceExecutor.shutdownNow();
     }
 }

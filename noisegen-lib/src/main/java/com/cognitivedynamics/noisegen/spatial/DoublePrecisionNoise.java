@@ -6,8 +6,8 @@ import com.cognitivedynamics.noisegen.FastNoiseLite;
  * Double-precision coordinate wrapper for FastNoiseLite.
  *
  * <p>Provides double-precision input coordinates while internally using
- * float-precision noise sampling. Uses domain translation to maintain
- * precision far from the origin.
+ * float-precision noise sampling. Splits world coordinates into lattice cells and local offsets
+ * before interpolation.
  *
  * <p>This is a simpler alternative to {@link ChunkedNoise} when you don't
  * need chunk-based seed variation, just extended coordinate range.
@@ -50,15 +50,17 @@ public class DoublePrecisionNoise {
     /**
      * Create a double-precision noise wrapper with specified domain size.
      *
-     * <p>The domain size determines how coordinates are chunked internally.
-     * Should be large enough to encompass typical noise features but small
-     * enough to maintain float precision within a domain.
+     * <p>The domain size sets the grid used by getDomainOrigin and getLocalCoord.
+     * Sampling evaluates a continuous field across those grid boundaries.
      *
      * @param noise The base FastNoiseLite instance
      * @param domainSize Size of internal domain (recommended: 1000-100000)
      */
     public DoublePrecisionNoise(FastNoiseLite noise, double domainSize) {
         this.noise = noise;
+        if (!Double.isFinite(domainSize) || domainSize <= 0) {
+            throw new IllegalArgumentException("Domain size must be finite and positive");
+        }
         this.domainSize = domainSize;
     }
 
@@ -70,14 +72,7 @@ public class DoublePrecisionNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(double x, double y) {
-        // Translate to local domain to maintain float precision
-        double domainX = Math.floor(x / domainSize) * domainSize;
-        double domainY = Math.floor(y / domainSize) * domainSize;
-
-        float localX = (float) (x - domainX);
-        float localY = (float) (y - domainY);
-
-        return noise.GetNoise(localX, localY);
+        return noise.getNoiseWithSeed(noise.GetSeed(), x, y);
     }
 
     /**
@@ -89,15 +84,7 @@ public class DoublePrecisionNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(double x, double y, double z) {
-        double domainX = Math.floor(x / domainSize) * domainSize;
-        double domainY = Math.floor(y / domainSize) * domainSize;
-        double domainZ = Math.floor(z / domainSize) * domainSize;
-
-        float localX = (float) (x - domainX);
-        float localY = (float) (y - domainY);
-        float localZ = (float) (z - domainZ);
-
-        return noise.GetNoise(localX, localY, localZ);
+        return noise.getNoiseWithSeed(noise.GetSeed(), x, y, z);
     }
 
     /**
@@ -110,17 +97,7 @@ public class DoublePrecisionNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(double x, double y, double z, double w) {
-        double domainX = Math.floor(x / domainSize) * domainSize;
-        double domainY = Math.floor(y / domainSize) * domainSize;
-        double domainZ = Math.floor(z / domainSize) * domainSize;
-        double domainW = Math.floor(w / domainSize) * domainSize;
-
-        float localX = (float) (x - domainX);
-        float localY = (float) (y - domainY);
-        float localZ = (float) (z - domainZ);
-        float localW = (float) (w - domainW);
-
-        return noise.GetNoise(localX, localY, localZ, localW);
+        return noise.getNoiseWithSeed(noise.GetSeed(), x, y, z, w);
     }
 
     /**

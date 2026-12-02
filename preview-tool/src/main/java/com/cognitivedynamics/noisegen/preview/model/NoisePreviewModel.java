@@ -1,6 +1,8 @@
 package com.cognitivedynamics.noisegen.preview.model;
 
 import com.cognitivedynamics.noisegen.FastNoiseLite;
+import com.cognitivedynamics.noisegen.Vector2;
+import com.cognitivedynamics.noisegen.Vector3;
 import com.cognitivedynamics.noisegen.transforms.*;
 import com.cognitivedynamics.noisegen.spatial.*;
 
@@ -382,7 +384,7 @@ public class NoisePreviewModel {
         noise.SetSeed(seed.get());
         noise.SetFrequency((float) frequency.get());
         noise.SetNoiseType(noiseType.get());
-        noise.SetFractalType(fractalType.get());
+        noise.SetFractalType(samplingFractal());
         noise.SetFractalOctaves(octaves.get());
         noise.SetFractalLacunarity((float) lacunarity.get());
         noise.SetFractalGain((float) gain.get());
@@ -394,6 +396,13 @@ public class NoisePreviewModel {
         noise.SetDomainWarpType(domainWarpType.get());
         noise.SetDomainWarpAmp((float) domainWarpAmp.get());
         noise.SetRotationType3D(rotationType3D.get());
+    }
+
+    private FastNoiseLite.FractalType samplingFractal() {
+        if (getSpatialMode() == SpatialMode.LOD && getFractalType() == FastNoiseLite.FractalType.None) {
+            return FastNoiseLite.FractalType.FBm;
+        }
+        return getFractalType();
     }
 
     /**
@@ -413,6 +422,107 @@ public class NoisePreviewModel {
         return new ChainedTransform(list.toArray(new NoiseTransform[0]));
     }
 
+    /** A frame owns its sampler, including the configured generators and transforms. */
+    @FunctionalInterface
+    public interface Sampler {
+        float sample(double x, double y);
+    }
+
+    @FunctionalInterface
+    private interface Slice {
+        float sample(double x, double y, float z);
+    }
+
+    public Sampler createSampler() {
+        FastNoiseLite noise = new FastNoiseLite();
+        configureNoise(noise);
+        VisualizationMode mode = getVisualizationMode();
+        float z = (float) getZSlice();
+        float w = (float) getWTime();
+        boolean warp = isDomainWarpEnabled();
+        NoiseTransform pipeline = buildTransformPipeline();
+        Slice field = createSlice(noise, mode, w);
+        return (x, y) -> {
+            float sampleZ = z;
+            if (warp && mode == VisualizationMode.MODE_2D) {
+                Vector2 point = new Vector2((float) x, (float) y);
+                noise.DomainWarp(point);
+                x = point.x;
+                y = point.y;
+            } else if (warp) {
+                Vector3 point = new Vector3((float) x, (float) y, z);
+                noise.DomainWarp(point);
+                x = point.x;
+                y = point.y;
+                sampleZ = point.z;
+            }
+            float value = field.sample(x, y, sampleZ);
+            return pipeline == null ? value : pipeline.apply(value);
+        };
+    }
+
+    private Slice createSlice(FastNoiseLite noise, VisualizationMode mode, float w) {
+        return switch (getSpatialMode()) {
+            case NONE -> switch (mode) {
+                case MODE_2D -> (x, y, z) -> noise.GetNoise((float) x, (float) y);
+                case MODE_3D_SLICE -> (x, y, z) -> noise.GetNoise((float) x, (float) y, z);
+                case MODE_4D_ANIM -> (x, y, z) -> noise.GetNoise((float) x, (float) y, z, w);
+            };
+            case CHUNKED -> {
+                var field = new ChunkedNoise(noise, getChunkSize());
+                yield switch (mode) {
+                    case MODE_2D -> (x, y, z) -> field.getNoise(x, y);
+                    case MODE_3D_SLICE -> (x, y, z) -> field.getNoise(x, y, z);
+                    case MODE_4D_ANIM -> (x, y, z) -> field.getNoise(x, y, z, w);
+                };
+            }
+            case DOUBLE_PRECISION -> {
+                var field = new DoublePrecisionNoise(noise);
+                yield switch (mode) {
+                    case MODE_2D -> (x, y, z) -> field.getNoise(x, y);
+                    case MODE_3D_SLICE -> (x, y, z) -> field.getNoise(x, y, z);
+                    case MODE_4D_ANIM -> (x, y, z) -> field.getNoise(x, y, z, w);
+                };
+            }
+            case TILED -> {
+                var field = new TiledNoise(noise, getTileWidth(), getTileHeight());
+                yield switch (mode) {
+                    case MODE_2D -> (x, y, z) -> field.getNoise((float) x, (float) y);
+                    case MODE_3D_SLICE -> (x, y, z) -> field.getNoise((float) x, (float) y, z);
+                    case MODE_4D_ANIM -> (x, y, z) -> field.getNoise((float) x, (float) y, z, w);
+                };
+            }
+            case LOD -> {
+                var field = new LODNoise(noise, getLodLevels());
+                float distance = (float) getLodDistance();
+                noise.SetFractalOctaves(field.calculateOctaves(distance));
+                yield switch (mode) {
+                    case MODE_2D -> (x, y, z) -> field.getNoise((float) x, (float) y, distance);
+                    case MODE_3D_SLICE -> (x, y, z) -> field.getNoise((float) x, (float) y, z, distance);
+                    case MODE_4D_ANIM -> (x, y, z) -> field.getNoise((float) x, (float) y, z, w, distance);
+                };
+            }
+            case HIERARCHICAL -> {
+                int levels = getHierarchyLevels();
+                var field = new HierarchicalNoise(noise, levels, 1f, 2f, 0.5f);
+                yield switch (mode) {
+                    case MODE_2D -> (x, y, z) -> field.sampleCumulative((float) x, (float) y, levels - 1);
+                    case MODE_3D_SLICE -> (x, y, z) -> field.sampleCumulative((float) x, (float) y, z, levels - 1);
+                    case MODE_4D_ANIM -> (x, y, z) -> field.sampleCumulative((float) x, (float) y, z, w, levels - 1);
+                };
+            }
+            case TURBULENCE -> {
+                var field = new TurbulenceNoise(noise, 1f);
+                int octaves = getOctaves();
+                yield switch (mode) {
+                    case MODE_2D -> (x, y, z) -> field.perlinTurbulence((float) x, (float) y, octaves);
+                    case MODE_3D_SLICE -> (x, y, z) -> field.perlinTurbulence((float) x, (float) y, z, octaves);
+                    case MODE_4D_ANIM -> (x, y, z) -> field.perlinTurbulence((float) x, (float) y, z, w, octaves);
+                };
+            }
+        };
+    }
+
     /**
      * Generate Java code snippet for current configuration.
      */
@@ -422,8 +532,8 @@ public class NoisePreviewModel {
         sb.append("noise.SetNoiseType(FastNoiseLite.NoiseType.").append(noiseType.get().name()).append(");\n");
         sb.append("noise.SetFrequency(").append(frequency.get()).append("f);\n");
 
-        if (fractalType.get() != FastNoiseLite.FractalType.None) {
-            sb.append("noise.SetFractalType(FastNoiseLite.FractalType.").append(fractalType.get().name()).append(");\n");
+        if (samplingFractal() != FastNoiseLite.FractalType.None || isDomainWarpEnabled()) {
+            sb.append("noise.SetFractalType(FastNoiseLite.FractalType.").append(samplingFractal().name()).append(");\n");
             sb.append("noise.SetFractalOctaves(").append(octaves.get()).append(");\n");
             sb.append("noise.SetFractalLacunarity(").append(lacunarity.get()).append("f);\n");
             sb.append("noise.SetFractalGain(").append(gain.get()).append("f);\n");
@@ -473,11 +583,64 @@ public class NoisePreviewModel {
             }
         }
 
-        sb.append("\n// Generate noise\n");
-        sb.append("float value = noise.GetNoise(x, y);\n");
+        String sampler = "noise.GetNoise";
+        String extra = "";
+        switch (getSpatialMode()) {
+            case NONE -> { }
+            case CHUNKED -> {
+                sb.append("var field = new ChunkedNoise(noise, ").append(getChunkSize()).append(");\n");
+                sampler = "field.getNoise";
+            }
+            case DOUBLE_PRECISION -> {
+                sb.append("var field = new DoublePrecisionNoise(noise);\n");
+                sampler = "field.getNoise";
+            }
+            case TILED -> {
+                sb.append("var field = new TiledNoise(noise, ").append(getTileWidth()).append(", ")
+                        .append(getTileHeight()).append(");\n");
+                sampler = "field.getNoise";
+            }
+            case LOD -> {
+                sb.append("var field = new LODNoise(noise, ").append(getLodLevels()).append(");\n");
+                sb.append("float distance = ").append(getLodDistance()).append("f;\n");
+                sb.append("noise.SetFractalOctaves(field.calculateOctaves(distance));\n");
+                sampler = "field.getNoise";
+                extra = ", distance";
+            }
+            case HIERARCHICAL -> {
+                sb.append("var field = new HierarchicalNoise(noise, ").append(getHierarchyLevels())
+                        .append(", 1f, 2f, 0.5f);\n");
+                sampler = "field.sampleCumulative";
+                extra = ", " + (getHierarchyLevels() - 1);
+            }
+            case TURBULENCE -> {
+                sb.append("var field = new TurbulenceNoise(noise, 1f);\n");
+                sampler = "field.perlinTurbulence";
+                extra = ", " + getOctaves();
+            }
+        }
 
-        if (!transforms.isEmpty()) {
-            sb.append("value = transform1.apply(value);\n");
+        boolean volume = getVisualizationMode() != VisualizationMode.MODE_2D;
+        boolean precise = getSpatialMode() == SpatialMode.DOUBLE_PRECISION || getSpatialMode() == SpatialMode.CHUNKED;
+        String xy = precise ? "x, y" : "(float) x, (float) y";
+        String z = getZSlice() + "f";
+        if (isDomainWarpEnabled()) {
+            if (volume) {
+                sb.append("var point = new Vector3((float) x, (float) y, ").append(z).append(");\n");
+                z = "point.z";
+            } else {
+                sb.append("var point = new Vector2((float) x, (float) y);\n");
+            }
+            sb.append("noise.DomainWarp(point);\n");
+            xy = "point.x, point.y";
+        }
+
+        sb.append("float value = ").append(sampler).append("(").append(xy);
+        if (volume) sb.append(", ").append(z);
+        if (getVisualizationMode() == VisualizationMode.MODE_4D_ANIM) sb.append(", ").append(getWTime()).append("f");
+        sb.append(extra).append(");\n");
+        for (int i = 0; i < transforms.size(); i++) {
+            sb.append("value = transform").append(i + 1).append(".apply(value);\n");
         }
 
         return sb.toString();

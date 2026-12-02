@@ -45,9 +45,6 @@ class NoiseDerivativesTest {
         @Test
         @DisplayName("Analytical derivatives produce self-consistent values")
         void analyticalDerivativesSelfConsistent() {
-            // Note: Analytical mode uses SimplexDerivatives which implements standard simplex noise,
-            // while numerical mode uses FastNoiseLite (OpenSimplex2). These are different algorithms,
-            // so we verify self-consistency rather than comparing the two.
             FastNoiseLite noise = createBaseNoise();
             NoiseDerivatives analytical = new NoiseDerivatives(noise);
             analytical.setUseAnalytical(true);
