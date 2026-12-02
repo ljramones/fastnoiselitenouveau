@@ -11,7 +11,7 @@ I still have to push this to Maven Central, but you can use it directly from Git
 - **Bulk fills and optional SIMD.** `fillGrid2D/3D/4D` and `fillLine*` write into your own `float[]` without allocating, optionally in parallel, and run SIMD kernels under `--add-modules jdk.incubator.vector`, always bit-identical to single-point sampling. See [Bulk Fills and Fields](docs/COMPLETE_API_REFERENCE.md#bulk-fills-and-fields) and [SIMD Acceleration](docs/COMPLETE_API_REFERENCE.md#simd-acceleration).
 - **Graph parity, `NoiseSettings` and JSON.** New graph nodes cover every facade feature (ping-pong, weighted FBm, simplex rotation, gradient warp, whole-configuration, wavelet and sparse-convolution sources). Settings and graphs save to and load from JSON. See [Facade Parity Nodes](docs/NODE_GRAPH_API.md#facade-parity-nodes), [NoiseSettings](docs/COMPLETE_API_REFERENCE.md#noisesettings) and [JSON](docs/COMPLETE_API_REFERENCE.md#json-serialization).
 - **Analytic derivatives everywhere.** `NoiseDerivatives` returns analytic gradients for every noise type and fractal in 2D and 3D, with values equal to `GetNoise`, plus allocation-free array variants. See [Noise Derivatives](docs/COMPLETE_API_REFERENCE.md#noise-derivatives).
-- **GPU shaders.** A Slang port of the facade ships in the jar as source, with a CPU parity test and a precision contract. See [SHADERS.md](docs/SHADERS.md).
+- **GPU shaders.** A Slang port of the facade ships in the jar as source, with a CPU parity test and a precision contract. To run it on a GPU, use the `GpuNoise` bridge in DynamisGPU's `dynamis-gpu-noise` module, measured at 6 to 61 times this library's best CPU fill on an M4 Max. See [SHADERS.md](docs/SHADERS.md#running-on-the-gpu-dynamisgpus-dynamis-gpu-noise).
 
 Some seeded outputs differ from 1.2; read [Compatibility and seeded worlds](#compatibility-and-seeded-worlds) before upgrading a saved world.
 
@@ -346,7 +346,7 @@ Measured on December 2, 2026 using an Apple M4 Max with 128 GiB of memory, macOS
 | **Bulk Fills and SIMD** | Zero-allocation grid and line fills, parallel and optionally SIMD | Chunk, heightmap and texture generation |
 | **Settings and JSON** | `NoiseSettings` record and JSON for settings and graphs | Presets, saved world configurations |
 | **Versioned Determinism** | Bit-identical output on every JDK 25+ platform, `ALGORITHM_VERSION`, 64-bit seeds | Seed-based saved worlds |
-| **GPU Shaders** | Slang port of the facade, shipped as source | GPU terrain and texture generation |
+| **GPU Shaders** | Slang port of the facade, shipped as source; runs on the GPU through DynamisGPU's `dynamis-gpu-noise` | GPU terrain and texture generation |
 
 ## Quick Start
 

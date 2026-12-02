@@ -6,6 +6,36 @@ In the Dynamis engine, GPU work belongs to the separate DynamisGPU component: it
 
 The shader is not covered by the library's [bit-identical output guarantee](COMPATIBILITY.md), which applies to the JVM only. What it does guarantee is described in the [precision contract](#precision-contract).
 
+## Running on the GPU: DynamisGPU's `dynamis-gpu-noise`
+
+To run this shader on a GPU rather than compile it yourself, use the `GpuNoise` bridge in DynamisGPU. It depends on this library, not the other way round: fastnoiselitenouveau stays free of GPU dependencies.
+
+| | |
+|---|---|
+| Repository | [ljramones/DynamicGPU](https://github.com/ljramones/DynamicGPU), in the engine at `Layer2-Geometry-Animation/DynamisGPU` |
+| Maven module | `org.dynamisengine:dynamis-gpu-noise` (directory `dynamis-gpu-noise/`), JPMS module `org.dynamisengine.gpu.noise` |
+| Class | `org.dynamisengine.gpu.noise.GpuNoise` |
+| Shader copy | `dynamis-gpu-noise/src/main/slang/fastnoiselite.slang`: this library's `NoiseShaders.slangSource()` byte for byte, checked by `NoiseSlangSourceTest` |
+| Compiled kernels | `noise_grid_2d`, `noise_grid_3d`, `noise_warp_grid_2d` in `dynamis-gpu-noise/src/main/resources/org/dynamisengine/gpu/noise/kernels/` |
+| Usage and precision contract | `docs/primitives.md`, section "GPU noise (`dynamis-gpu-noise`)" |
+| Measurements | `docs/benchmarks-noise.md` |
+| Version pairing | DynamisGPU's root `pom.xml` property `fastnoiselitenouveau.version` (1.3.0) |
+
+```java
+FastNoiseLite noise = new FastNoiseLite(1337);
+noise.SetFractalType(FastNoiseLite.FractalType.FBm);
+try (GpuDevice device = new MetalProvider().adapters().getFirst().open();
+     GpuNoise gpu = GpuNoise.create(device, noise)) {          // snapshots the facade's settings
+    float[] heights = gpu.fill2D(new GpuNoise.Grid2D(1024, 1024, 0f, 0f, 1f, 1f));
+}
+```
+
+- **Coverage:** every 2D and 3D facade mode: all noise types, all fractal types, 3D rotations, and single, progressive and independent domain warps. There is no GPU path for 1D or 4D.
+- **Accuracy (M4 Max, native Metal and MoltenVK):** bit for bit with a float replay of the facade (`GpuNoiseReference`). Against the facade itself, results differ only by float coordinate rounding: mostly within 5.2e-5 for coordinates up to 1e3. Single points can differ by more where the facade's own 3D OpenSimplex2 field is discontinuous, as in upstream FastNoiseLite.
+- **Devices:** the exact bound is verified on Apple GPUs only. Other Vulkan drivers may reassociate multiplies.
+- **Speed (M4 Max, largest grids):** the GPU kernel is 6 to 61 times faster than this library's best CPU fill (SIMD on all 16 cores). Including the read-back into a `float[]`, it is 1.4 to 31 times faster. Each submission has a fixed cost of about 0.1 ms, so below about 1024² points for simple 2D noise (128² for cellular or fractal noise) the CPU fill is faster.
+- **Updating:** after a library update, copy the new `NoiseShaders.slangSource()` into DynamisGPU, rebuild the kernels and bump `fastnoiselitenouveau.version` (see the DynamisGPU doc's rebuilding section).
+
 ## What It Covers
 
 `fastnoiselite.slang` ports the facade's 2D and 3D paths:
@@ -118,7 +148,7 @@ java -cp dynamis-gpu-shaders-1.14.1.jar org.dynamisengine.gpu.shaders.ShaderBuil
 
 The result was a 48,796-byte SPIR-V module that passes `spirv-val` and 44,509 characters of Metal. The binding check passed, and the manifest recorded `local=64,1,1`, `buffers=o:0` and 22 parameter fields, from `seed:0:int32` to `pad:84:uint32`. To dispatch the kernel, load it with `KernelLibrary` and fill the parameter block from `NoiseShaders.settingsWords` followed by the grid fields.
 
-On-GPU parity is not tested in this library. It needs a device, so it belongs in DynamisGPU, where it can run on the Metal, MoltenVK and lavapipe backends: run `noise_fill_2d` and compare it with `FastNoiseLite.GetNoise` using the tolerances below. Include a Euclidean or `Distance2Div` cellular case there, since those depend on the device's `sqrt` and division.
+On-GPU parity is not tested in this library, because it needs a device. DynamisGPU's `dynamis-gpu-noise` tests it on native Metal and MoltenVK, covering every noise, fractal, cellular and warp mode (see [Running on the GPU](#running-on-the-gpu-dynamisgpus-dynamis-gpu-noise)).
 
 ## Precision Contract
 
