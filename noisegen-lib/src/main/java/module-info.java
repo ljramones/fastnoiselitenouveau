@@ -1,7 +1,12 @@
 /** Procedural noise generation and composition. */
 module com.cognitivedynamics.noisegen {
+    // Optional: bulk fills use SIMD kernels when this module is present at run time
+    // (--add-modules jdk.incubator.vector) and the scalar path otherwise.
+    requires static jdk.incubator.vector;
+
     exports com.cognitivedynamics.noisegen;
     exports com.cognitivedynamics.noisegen.derivatives;
+    exports com.cognitivedynamics.noisegen.field;
     exports com.cognitivedynamics.noisegen.generators;
     exports com.cognitivedynamics.noisegen.graph;
     exports com.cognitivedynamics.noisegen.graph.nodes.combiner;

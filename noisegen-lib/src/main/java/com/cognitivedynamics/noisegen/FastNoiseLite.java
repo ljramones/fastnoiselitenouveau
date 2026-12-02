@@ -53,7 +53,8 @@ import com.cognitivedynamics.noisegen.warp.DomainWarpProcessor;
  * signed 64-bit cell range ({@code |coordinate × frequency| ≥ 2^63}, about 9.2e18). Lattice
  * lookups for later fractal octaves, after lacunarity scaling, are checked the same way.
  */
-public class FastNoiseLite {
+public class FastNoiseLite implements com.cognitivedynamics.noisegen.field.NoiseField2D,
+        com.cognitivedynamics.noisegen.field.NoiseField3D, com.cognitivedynamics.noisegen.field.NoiseField4D {
 
     // Re-export enums for backward compatibility
     public enum NoiseType {
@@ -149,6 +150,412 @@ public class FastNoiseLite {
      */
     public FastNoiseLite(int seed) {
         SetSeed(seed);
+    }
+
+    // ==================== [EXT] Fields and Bulk Sampling ====================
+    //
+    // Grid and line fills write into a caller-supplied array without allocating. Every value
+    // is bit-identical to getNoiseWithSeed at the same seed and coordinates. When the
+    // jdk.incubator.vector module is present, supported configurations run on SIMD kernels
+    // that reproduce the scalar arithmetic exactly; see isSimdActive().
+
+    /**
+     * [EXT] Samples the 2D field with the current seed.
+     *
+     * @param x X coordinate
+     * @param y Y coordinate
+     * @return {@code getNoiseWithSeed(GetSeed(), x, y)}
+     * @throws IllegalArgumentException if a scaled coordinate is out of range (see "Coordinate range")
+     */
+    @Override
+    public float sample(double x, double y) {
+        return getNoiseWithSeed(config.getSeed(), x, y);
+    }
+
+    /**
+     * [EXT] Samples the 3D field with the current seed.
+     *
+     * @param x X coordinate
+     * @param y Y coordinate
+     * @param z Z coordinate
+     * @return {@code getNoiseWithSeed(GetSeed(), x, y, z)}
+     * @throws IllegalArgumentException if a scaled coordinate is out of range (see "Coordinate range")
+     */
+    @Override
+    public float sample(double x, double y, double z) {
+        return getNoiseWithSeed(config.getSeed(), x, y, z);
+    }
+
+    /**
+     * [EXT] Samples the 4D field with the current seed.
+     *
+     * @param x X coordinate
+     * @param y Y coordinate
+     * @param z Z coordinate
+     * @param w W coordinate
+     * @return {@code getNoiseWithSeed(GetSeed(), x, y, z, w)}
+     * @throws IllegalArgumentException if a scaled coordinate is out of range (see "Coordinate range")
+     */
+    @Override
+    public float sample(double x, double y, double z, double w) {
+        return getNoiseWithSeed(config.getSeed(), x, y, z, w);
+    }
+
+    /**
+     * [EXT] Whether bulk fills use SIMD kernels in this JVM.
+     *
+     * <p>The kernels need the incubating Vector API: run with
+     * {@code --add-modules jdk.incubator.vector}. Without it, or with the system property
+     * {@code noisegen.simd=false}, every fill uses the scalar path. Both paths give
+     * bit-identical results. The kernels cover 2D and 3D {@code OpenSimplex2}, {@code Perlin}
+     * and {@code Value} noise with every fractal type; other configurations use the scalar path.
+     *
+     * @return true if supported configurations run on SIMD kernels
+     */
+    public static boolean isSimdActive() {
+        return com.cognitivedynamics.noisegen.simd.SimdSupport.isActive();
+    }
+
+    /**
+     * [EXT] Fills a 2D grid with the current seed. See
+     * {@link #fillGrid2D(int, float[], int, int, int, double, double, double, double)}.
+     */
+    public void fillGrid2D(float[] dest, int offset, int width, int height,
+                           double startX, double startY, double stepX, double stepY) {
+        fillGrid2D(config.getSeed(), dest, offset, width, height, startX, startY, stepX, stepY);
+    }
+
+    /**
+     * [EXT] Fills a 2D grid of samples in row-major order, without allocating.
+     *
+     * <p>Sample {@code (i, j)}, for {@code 0 <= i < width} and {@code 0 <= j < height}, is
+     * written to {@code dest[offset + j * width + i]} and equals, bit for bit,
+     * {@code getNoiseWithSeed(seed, startX + i * stepX, startY + j * stepY)}. Each coordinate
+     * is computed from its index, so no rounding error accumulates along a row.
+     *
+     * <pre>{@code
+     * float[] tile = new float[256 * 256];
+     * noise.fillGrid2D(1337, tile, 0, 256, 256, originX, originY, 1.0, 1.0);
+     * }</pre>
+     *
+     * @param seed seed for every sample
+     * @param dest destination array
+     * @param offset index of sample {@code (0, 0)}
+     * @param width samples along X (row length)
+     * @param height samples along Y (number of rows)
+     * @param startX X coordinate of the first column
+     * @param startY Y coordinate of the first row
+     * @param stepX X distance between columns
+     * @param stepY Y distance between rows
+     * @throws NullPointerException if {@code dest} is null
+     * @throws IllegalArgumentException if a size or {@code offset} is negative, the sample
+     *         count overflows {@code int}, {@code dest} is too short, a start or step is not
+     *         finite, or a sample coordinate is out of range (see "Coordinate range"; values
+     *         before that sample may already be written)
+     */
+    public void fillGrid2D(int seed, float[] dest, int offset, int width, int height,
+                           double startX, double startY, double stepX, double stepY) {
+        checkGrid2D(dest, offset, width, height, startX, startY, stepX, stepY);
+        com.cognitivedynamics.noisegen.internal.NoiseBulk.grid2D(this, config, seed, dest, offset, width,
+                0, height, startX, startY, stepX, stepY);
+    }
+
+    /**
+     * [EXT] Fills a 2D grid in parallel on {@code executor}, with output bit-identical to
+     * {@link #fillGrid2D(int, float[], int, int, int, double, double, double, double)}.
+     *
+     * <p>The grid is split into fixed tiles of whole rows, which depend only on the grid size.
+     * The calling thread fills tiles too and returns when all are written. Do not change this
+     * generator's settings during the call.
+     *
+     * @param executor runs helper tasks, for example a {@link java.util.concurrent.ForkJoinPool}
+     * @throws NullPointerException if {@code dest} or {@code executor} is null
+     * @throws IllegalArgumentException as for the sequential fill; when several rows fail,
+     *         the exception is the one the sequential fill would throw first
+     */
+    public void fillGrid2D(int seed, float[] dest, int offset, int width, int height,
+                           double startX, double startY, double stepX, double stepY,
+                           java.util.concurrent.Executor executor) {
+        checkGrid2D(dest, offset, width, height, startX, startY, stepX, stepY);
+        java.util.Objects.requireNonNull(executor, "executor");
+        com.cognitivedynamics.noisegen.internal.TileRunner.run(height, width, executor, (from, to) ->
+                com.cognitivedynamics.noisegen.internal.NoiseBulk.grid2D(this, config, seed, dest, offset, width,
+                        from, to, startX, startY, stepX, stepY));
+    }
+
+    /**
+     * [EXT] Fills a 3D grid with the current seed. See
+     * {@link #fillGrid3D(int, float[], int, int, int, int, double, double, double, double, double, double)}.
+     */
+    public void fillGrid3D(float[] dest, int offset, int width, int height, int depth,
+                           double startX, double startY, double startZ,
+                           double stepX, double stepY, double stepZ) {
+        fillGrid3D(config.getSeed(), dest, offset, width, height, depth,
+                startX, startY, startZ, stepX, stepY, stepZ);
+    }
+
+    /**
+     * [EXT] Fills a 3D grid of samples in row-major order (X fastest, then Y, then Z), without
+     * allocating.
+     *
+     * <p>Sample {@code (i, j, k)} is written to {@code dest[offset + (k * height + j) * width + i]}
+     * and equals, bit for bit, {@code getNoiseWithSeed(seed, startX + i * stepX,
+     * startY + j * stepY, startZ + k * stepZ)}.
+     *
+     * @param seed seed for every sample
+     * @param dest destination array
+     * @param offset index of sample {@code (0, 0, 0)}
+     * @param width samples along X
+     * @param height samples along Y
+     * @param depth samples along Z
+     * @param startX X coordinate of the first sample
+     * @param startY Y coordinate of the first sample
+     * @param startZ Z coordinate of the first sample
+     * @param stepX X distance between samples
+     * @param stepY Y distance between samples
+     * @param stepZ Z distance between samples
+     * @throws NullPointerException if {@code dest} is null
+     * @throws IllegalArgumentException as for
+     *         {@link #fillGrid2D(int, float[], int, int, int, double, double, double, double)}
+     */
+    public void fillGrid3D(int seed, float[] dest, int offset, int width, int height, int depth,
+                           double startX, double startY, double startZ,
+                           double stepX, double stepY, double stepZ) {
+        checkGrid3D(dest, offset, width, height, depth, startX, startY, startZ, stepX, stepY, stepZ);
+        com.cognitivedynamics.noisegen.internal.NoiseBulk.grid3D(this, config, seed, dest, offset, width, height,
+                0, height * depth, startX, startY, startZ, stepX, stepY, stepZ);
+    }
+
+    /**
+     * [EXT] Fills a 3D grid in parallel on {@code executor}, with output bit-identical to the
+     * sequential {@link #fillGrid3D(int, float[], int, int, int, int, double, double, double,
+     * double, double, double) fillGrid3D}. Tiles are whole X rows; see
+     * {@link #fillGrid2D(int, float[], int, int, int, double, double, double, double,
+     * java.util.concurrent.Executor) the 2D variant}.
+     *
+     * @param executor runs helper tasks
+     * @throws NullPointerException if {@code dest} or {@code executor} is null
+     */
+    public void fillGrid3D(int seed, float[] dest, int offset, int width, int height, int depth,
+                           double startX, double startY, double startZ,
+                           double stepX, double stepY, double stepZ,
+                           java.util.concurrent.Executor executor) {
+        checkGrid3D(dest, offset, width, height, depth, startX, startY, startZ, stepX, stepY, stepZ);
+        java.util.Objects.requireNonNull(executor, "executor");
+        com.cognitivedynamics.noisegen.internal.TileRunner.run(height * depth, width, executor, (from, to) ->
+                com.cognitivedynamics.noisegen.internal.NoiseBulk.grid3D(this, config, seed, dest, offset,
+                        width, height, from, to, startX, startY, startZ, stepX, stepY, stepZ));
+    }
+
+    /**
+     * [EXT] Fills a 3D slice of the 4D field with the current seed. See
+     * {@link #fillGrid4D(int, float[], int, int, int, int, double, double, double, double,
+     * double, double, double)}.
+     */
+    public void fillGrid4D(float[] dest, int offset, int width, int height, int depth,
+                           double startX, double startY, double startZ, double w,
+                           double stepX, double stepY, double stepZ) {
+        fillGrid4D(config.getSeed(), dest, offset, width, height, depth,
+                startX, startY, startZ, w, stepX, stepY, stepZ);
+    }
+
+    /**
+     * [EXT] Fills an axis-aligned slice of the 4D field at a fixed {@code w}, for example one
+     * frame of an animation. Use {@code depth = 1} for a 2D slice at fixed {@code z} and
+     * {@code w}.
+     *
+     * <p>The layout is that of
+     * {@link #fillGrid3D(int, float[], int, int, int, int, double, double, double, double, double, double)}:
+     * sample {@code (i, j, k)} is written to {@code dest[offset + (k * height + j) * width + i]}
+     * and equals {@code getNoiseWithSeed(seed, startX + i * stepX, startY + j * stepY,
+     * startZ + k * stepZ, w)}. 4D fills always use the scalar path.
+     *
+     * @param seed seed for every sample
+     * @param dest destination array
+     * @param offset index of sample {@code (0, 0, 0)}
+     * @param width samples along X
+     * @param height samples along Y
+     * @param depth samples along Z
+     * @param startX X coordinate of the first sample
+     * @param startY Y coordinate of the first sample
+     * @param startZ Z coordinate of the first sample
+     * @param w the fixed W coordinate
+     * @param stepX X distance between samples
+     * @param stepY Y distance between samples
+     * @param stepZ Z distance between samples
+     * @throws NullPointerException if {@code dest} is null
+     * @throws IllegalArgumentException as for
+     *         {@link #fillGrid2D(int, float[], int, int, int, double, double, double, double)},
+     *         or if {@code w} is not finite
+     */
+    public void fillGrid4D(int seed, float[] dest, int offset, int width, int height, int depth,
+                           double startX, double startY, double startZ, double w,
+                           double stepX, double stepY, double stepZ) {
+        checkGrid4D(dest, offset, width, height, depth, startX, startY, startZ, w, stepX, stepY, stepZ);
+        com.cognitivedynamics.noisegen.internal.NoiseBulk.grid4D(this, seed, dest, offset, width, height,
+                0, height * depth, startX, startY, startZ, w, stepX, stepY, stepZ);
+    }
+
+    /**
+     * [EXT] Fills a 3D slice of the 4D field in parallel on {@code executor}, with output
+     * bit-identical to the sequential
+     * {@link #fillGrid4D(int, float[], int, int, int, int, double, double, double, double,
+     * double, double, double) fillGrid4D}.
+     *
+     * @param executor runs helper tasks
+     * @throws NullPointerException if {@code dest} or {@code executor} is null
+     */
+    public void fillGrid4D(int seed, float[] dest, int offset, int width, int height, int depth,
+                           double startX, double startY, double startZ, double w,
+                           double stepX, double stepY, double stepZ,
+                           java.util.concurrent.Executor executor) {
+        checkGrid4D(dest, offset, width, height, depth, startX, startY, startZ, w, stepX, stepY, stepZ);
+        java.util.Objects.requireNonNull(executor, "executor");
+        com.cognitivedynamics.noisegen.internal.TileRunner.run(height * depth, width, executor, (from, to) ->
+                com.cognitivedynamics.noisegen.internal.NoiseBulk.grid4D(this, seed, dest, offset, width, height,
+                        from, to, startX, startY, startZ, w, stepX, stepY, stepZ));
+    }
+
+    /**
+     * [EXT] Fills samples along a 2D line with the current seed. See
+     * {@link #fillLine2D(int, float[], int, int, double, double, double, double)}.
+     */
+    public void fillLine2D(float[] dest, int offset, int count,
+                           double startX, double startY, double stepX, double stepY) {
+        fillLine2D(config.getSeed(), dest, offset, count, startX, startY, stepX, stepY);
+    }
+
+    /**
+     * [EXT] Fills {@code count} samples along a straight line, without allocating.
+     *
+     * <p>Sample {@code i} is written to {@code dest[offset + i]} and equals, bit for bit,
+     * {@code getNoiseWithSeed(seed, startX + i * stepX, startY + i * stepY)}.
+     *
+     * @param seed seed for every sample
+     * @param dest destination array
+     * @param offset index of sample 0
+     * @param count number of samples
+     * @param startX X coordinate of sample 0
+     * @param startY Y coordinate of sample 0
+     * @param stepX X distance between samples
+     * @param stepY Y distance between samples
+     * @throws NullPointerException if {@code dest} is null
+     * @throws IllegalArgumentException as for
+     *         {@link #fillGrid2D(int, float[], int, int, int, double, double, double, double)}
+     */
+    public void fillLine2D(int seed, float[] dest, int offset, int count,
+                           double startX, double startY, double stepX, double stepY) {
+        checkGrid2D(dest, offset, count, 1, startX, startY, stepX, stepY);
+        com.cognitivedynamics.noisegen.internal.NoiseBulk.line2D(this, config, seed, dest, offset, count,
+                startX, stepX, true, startY, stepY, true);
+    }
+
+    /**
+     * [EXT] Fills samples along a 3D line with the current seed. See
+     * {@link #fillLine3D(int, float[], int, int, double, double, double, double, double, double)}.
+     */
+    public void fillLine3D(float[] dest, int offset, int count, double startX, double startY, double startZ,
+                           double stepX, double stepY, double stepZ) {
+        fillLine3D(config.getSeed(), dest, offset, count, startX, startY, startZ, stepX, stepY, stepZ);
+    }
+
+    /**
+     * [EXT] Fills {@code count} samples along a 3D line: sample {@code i} is written to
+     * {@code dest[offset + i]} and equals {@code getNoiseWithSeed(seed, startX + i * stepX,
+     * startY + i * stepY, startZ + i * stepZ)}.
+     *
+     * @param seed seed for every sample
+     * @param dest destination array
+     * @param offset index of sample 0
+     * @param count number of samples
+     * @param startX X coordinate of sample 0
+     * @param startY Y coordinate of sample 0
+     * @param startZ Z coordinate of sample 0
+     * @param stepX X distance between samples
+     * @param stepY Y distance between samples
+     * @param stepZ Z distance between samples
+     * @throws NullPointerException if {@code dest} is null
+     * @throws IllegalArgumentException as for
+     *         {@link #fillGrid2D(int, float[], int, int, int, double, double, double, double)}
+     */
+    public void fillLine3D(int seed, float[] dest, int offset, int count,
+                           double startX, double startY, double startZ,
+                           double stepX, double stepY, double stepZ) {
+        checkGrid3D(dest, offset, count, 1, 1, startX, startY, startZ, stepX, stepY, stepZ);
+        com.cognitivedynamics.noisegen.internal.NoiseBulk.line3D(this, config, seed, dest, offset, count,
+                startX, stepX, true, startY, stepY, true, startZ, stepZ, true);
+    }
+
+    /**
+     * [EXT] Fills samples along a 4D line with the current seed. See
+     * {@link #fillLine4D(int, float[], int, int, double, double, double, double, double, double,
+     * double, double)}.
+     */
+    public void fillLine4D(float[] dest, int offset, int count,
+                           double startX, double startY, double startZ, double startW,
+                           double stepX, double stepY, double stepZ, double stepW) {
+        fillLine4D(config.getSeed(), dest, offset, count, startX, startY, startZ, startW,
+                stepX, stepY, stepZ, stepW);
+    }
+
+    /**
+     * [EXT] Fills {@code count} samples along a 4D line: sample {@code i} is written to
+     * {@code dest[offset + i]} and equals {@code getNoiseWithSeed(seed, startX + i * stepX,
+     * startY + i * stepY, startZ + i * stepZ, startW + i * stepW)}.
+     *
+     * @param seed seed for every sample
+     * @param dest destination array
+     * @param offset index of sample 0
+     * @param count number of samples
+     * @param startX X coordinate of sample 0
+     * @param startY Y coordinate of sample 0
+     * @param startZ Z coordinate of sample 0
+     * @param startW W coordinate of sample 0
+     * @param stepX X distance between samples
+     * @param stepY Y distance between samples
+     * @param stepZ Z distance between samples
+     * @param stepW W distance between samples
+     * @throws NullPointerException if {@code dest} is null
+     * @throws IllegalArgumentException as for
+     *         {@link #fillGrid2D(int, float[], int, int, int, double, double, double, double)}
+     */
+    public void fillLine4D(int seed, float[] dest, int offset, int count,
+                           double startX, double startY, double startZ, double startW,
+                           double stepX, double stepY, double stepZ, double stepW) {
+        checkGrid3D(dest, offset, count, 1, 1, startX, startY, startZ, stepX, stepY, stepZ);
+        com.cognitivedynamics.noisegen.internal.BulkChecks.finite(startW, "startW");
+        com.cognitivedynamics.noisegen.internal.BulkChecks.finite(stepW, "stepW");
+        com.cognitivedynamics.noisegen.internal.NoiseBulk.line4D(this, seed, dest, offset, count,
+                startX, startY, startZ, startW, stepX, stepY, stepZ, stepW);
+    }
+
+    private static void checkGrid2D(float[] dest, int offset, int width, int height,
+                                    double startX, double startY, double stepX, double stepY) {
+        com.cognitivedynamics.noisegen.internal.BulkChecks.grid(dest, offset, 1, width, height, 1);
+        checkAxes(startX, startY, stepX, stepY);
+    }
+
+    private static void checkGrid3D(float[] dest, int offset, int width, int height, int depth,
+                                    double startX, double startY, double startZ,
+                                    double stepX, double stepY, double stepZ) {
+        com.cognitivedynamics.noisegen.internal.BulkChecks.grid(dest, offset, 1, width, height, depth);
+        checkAxes(startX, startY, stepX, stepY);
+        com.cognitivedynamics.noisegen.internal.BulkChecks.finite(startZ, "startZ");
+        com.cognitivedynamics.noisegen.internal.BulkChecks.finite(stepZ, "stepZ");
+    }
+
+    private static void checkAxes(double startX, double startY, double stepX, double stepY) {
+        com.cognitivedynamics.noisegen.internal.BulkChecks.finite(startX, "startX");
+        com.cognitivedynamics.noisegen.internal.BulkChecks.finite(startY, "startY");
+        com.cognitivedynamics.noisegen.internal.BulkChecks.finite(stepX, "stepX");
+        com.cognitivedynamics.noisegen.internal.BulkChecks.finite(stepY, "stepY");
+    }
+
+    private static void checkGrid4D(float[] dest, int offset, int width, int height, int depth,
+                                    double startX, double startY, double startZ, double w,
+                                    double stepX, double stepY, double stepZ) {
+        checkGrid3D(dest, offset, width, height, depth, startX, startY, startZ, stepX, stepY, stepZ);
+        com.cognitivedynamics.noisegen.internal.BulkChecks.finite(w, "w");
     }
 
     // ==================== Configuration Setters ====================
