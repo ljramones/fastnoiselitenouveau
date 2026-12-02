@@ -53,4 +53,22 @@ public class TurbulenceTransform implements NoiseTransform {
     public String getDescription() {
         return String.format("TurbulenceTransform[scale=%.2f, offset=%.2f]", scale, offset);
     }
+
+    /**
+     * [EXT] Get the multiplier applied to the absolute value.
+     *
+     * @return The multiplier applied to the absolute value
+     */
+    public float getScale() {
+        return scale;
+    }
+
+    /**
+     * [EXT] Get the offset added after scaling.
+     *
+     * @return The offset added after scaling
+     */
+    public float getOffset() {
+        return offset;
+    }
 }

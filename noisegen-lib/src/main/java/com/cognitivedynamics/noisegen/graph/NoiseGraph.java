@@ -1,12 +1,16 @@
 package com.cognitivedynamics.noisegen.graph;
 
+import com.cognitivedynamics.noisegen.NoiseSettings;
 import com.cognitivedynamics.noisegen.NoiseTypes.CellularDistanceFunction;
 import com.cognitivedynamics.noisegen.NoiseTypes.CellularReturnType;
+import com.cognitivedynamics.noisegen.NoiseTypes.DomainWarpType;
+import com.cognitivedynamics.noisegen.NoiseTypes.RotationType3D;
 import com.cognitivedynamics.noisegen.graph.nodes.combiner.*;
 import com.cognitivedynamics.noisegen.graph.nodes.fractal.*;
 import com.cognitivedynamics.noisegen.graph.nodes.modifier.*;
 import com.cognitivedynamics.noisegen.graph.nodes.source.*;
 import com.cognitivedynamics.noisegen.graph.nodes.warp.DomainWarpNode;
+import com.cognitivedynamics.noisegen.graph.nodes.warp.GradientWarpNode;
 import com.cognitivedynamics.noisegen.transforms.NoiseTransform;
 
 /**
@@ -408,5 +412,142 @@ public final class NoiseGraph {
      */
     public DomainWarpNode warp(NoiseNode source, NoiseNode warpSource, double amplitude) {
         return new DomainWarpNode(source, warpSource, amplitude);
+    }
+
+    // ==================== FastNoiseLite Parity [EXT] ====================
+
+    /**
+     * [EXT] Create an OpenSimplex2 source with a 3D domain rotation.
+     *
+     * @param rotation The 3D rotation ({@link RotationType3D#None} for the default)
+     * @return A new SimplexSourceNode
+     */
+    public SimplexSourceNode simplex(RotationType3D rotation) {
+        return new SimplexSourceNode(false, 1.0, rotation);
+    }
+
+    /**
+     * [EXT] Create a source evaluating a complete {@code FastNoiseLite} configuration.
+     *
+     * @param settings The facade configuration; its seed is replaced by the evaluation seed
+     * @return A new SettingsSourceNode
+     */
+    public SettingsSourceNode fastNoiseLite(NoiseSettings settings) {
+        return new SettingsSourceNode(settings);
+    }
+
+    /**
+     * [EXT] Create a band-limited wavelet noise source with the default tile size (128).
+     *
+     * @param tileSeed Seed used to generate the noise tile
+     * @return A new WaveletSourceNode
+     */
+    public WaveletSourceNode wavelet(int tileSeed) {
+        return new WaveletSourceNode(tileSeed, WaveletSourceNode.DEFAULT_TILE_SIZE);
+    }
+
+    /**
+     * [EXT] Create a band-limited wavelet noise source.
+     *
+     * @param tileSeed Seed used to generate the noise tile
+     * @param tileSize Tile size, a power of two from 2 to 2048
+     * @return A new WaveletSourceNode
+     */
+    public WaveletSourceNode wavelet(int tileSeed, int tileSize) {
+        return new WaveletSourceNode(tileSeed, tileSize);
+    }
+
+    /**
+     * [EXT] Create a sparse convolution noise source with default density and kernel radius.
+     *
+     * @return A new SparseConvolutionSourceNode
+     */
+    public SparseConvolutionSourceNode sparseConvolution() {
+        return new SparseConvolutionSourceNode();
+    }
+
+    /**
+     * [EXT] Create a sparse convolution noise source.
+     *
+     * @param density Mean impulses per unit cell, from 0 to 64
+     * @param kernelRadius Influence radius of each impulse
+     * @return A new SparseConvolutionSourceNode
+     */
+    public SparseConvolutionSourceNode sparseConvolution(float density, float kernelRadius) {
+        return new SparseConvolutionSourceNode(density, kernelRadius, 1.0);
+    }
+
+    /**
+     * [EXT] Create an FBm fractal node with weighted strength.
+     *
+     * @param source The source node
+     * @param octaves The number of octaves
+     * @param lacunarity The frequency multiplier per octave
+     * @param gain The amplitude multiplier per octave
+     * @param weightedStrength Octave weighting (0 = none)
+     * @return A new FBmNode
+     */
+    public FBmNode fbm(NoiseNode source, int octaves, double lacunarity, double gain, double weightedStrength) {
+        return new FBmNode(source, octaves, lacunarity, gain, weightedStrength);
+    }
+
+    /**
+     * Create a ping-pong fractal node with default parameters.
+     *
+     * @param source The source node
+     * @param octaves The number of octaves
+     * @return A new PingPongNode
+     */
+    public PingPongNode pingPong(NoiseNode source, int octaves) {
+        return new PingPongNode(source, octaves);
+    }
+
+    /**
+     * Create a ping-pong fractal node with full parameters.
+     *
+     * @param source The source node
+     * @param octaves The number of octaves
+     * @param lacunarity The frequency multiplier per octave
+     * @param gain The amplitude multiplier per octave
+     * @param pingPongStrength The ping-pong strength
+     * @param weightedStrength Octave weighting (0 = none)
+     * @return A new PingPongNode
+     */
+    public PingPongNode pingPong(NoiseNode source, int octaves, double lacunarity, double gain,
+                                 double pingPongStrength, double weightedStrength) {
+        return new PingPongNode(source, octaves, lacunarity, gain, pingPongStrength, weightedStrength);
+    }
+
+    /**
+     * [EXT] Create a single-octave gradient domain warp reproducing {@code FastNoiseLite.DomainWarp}.
+     *
+     * @param source The node evaluated at the warped position
+     * @param warpType The warp algorithm
+     * @param amplitude The warp amplitude
+     * @param frequency The warp frequency
+     * @return A new GradientWarpNode
+     */
+    public GradientWarpNode gradientWarp(NoiseNode source, DomainWarpType warpType, float amplitude, float frequency) {
+        return new GradientWarpNode(source, warpType, amplitude, frequency);
+    }
+
+    /**
+     * [EXT] Create a gradient domain warp with every facade warp setting.
+     *
+     * @param source The node evaluated at the warped position
+     * @param warpType The warp algorithm
+     * @param amplitude The warp amplitude
+     * @param frequency The warp frequency
+     * @param mode How octaves are combined
+     * @param octaves Octave count
+     * @param lacunarity Per-octave frequency multiplier
+     * @param gain Per-octave amplitude multiplier
+     * @param rotation 3D domain rotation
+     * @return A new GradientWarpNode
+     */
+    public GradientWarpNode gradientWarp(NoiseNode source, DomainWarpType warpType, float amplitude, float frequency,
+                                         GradientWarpNode.Mode mode, int octaves, float lacunarity, float gain,
+                                         RotationType3D rotation) {
+        return new GradientWarpNode(source, warpType, amplitude, frequency, mode, octaves, lacunarity, gain, rotation);
     }
 }

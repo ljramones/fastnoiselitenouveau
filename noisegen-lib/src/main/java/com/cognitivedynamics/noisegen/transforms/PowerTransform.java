@@ -82,4 +82,13 @@ public class PowerTransform implements NoiseTransform {
     public float getExponent() {
         return exponent;
     }
+
+    /**
+     * [EXT] Whether the result is remapped back to [-1, 1].
+     *
+     * @return True if the result is remapped back to [-1, 1]
+     */
+    public boolean isKeepSignedRange() {
+        return keepSignedRange;
+    }
 }

@@ -119,4 +119,13 @@ public class ChainedTransform implements NoiseTransform {
     public boolean isEmpty() {
         return transforms.isEmpty();
     }
+
+    /**
+     * [EXT] Get the transforms in application order.
+     *
+     * @return An unmodifiable copy of the current transform list
+     */
+    public List<NoiseTransform> getTransforms() {
+        return java.util.Collections.unmodifiableList(new ArrayList<>(transforms));
+    }
 }

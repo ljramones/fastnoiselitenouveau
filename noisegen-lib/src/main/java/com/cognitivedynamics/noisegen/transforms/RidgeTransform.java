@@ -80,4 +80,22 @@ public class RidgeTransform implements NoiseTransform {
     public String getDescription() {
         return String.format("RidgeTransform[invert=%b, exp=%.2f]", invert, exponent);
     }
+
+    /**
+     * [EXT] Whether the ridge is inverted into valleys.
+     *
+     * @return True if the ridge is inverted into valleys
+     */
+    public boolean isInvert() {
+        return invert;
+    }
+
+    /**
+     * [EXT] Get the exponent applied to the ridge.
+     *
+     * @return The exponent applied to the ridge
+     */
+    public float getExponent() {
+        return exponent;
+    }
 }
