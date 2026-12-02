@@ -213,13 +213,12 @@ class FastNoiseLiteParityTest {
         void matchesFacadeForPerlinAnd4D() {
             FastNoiseLite perlin = facade(FastNoiseLite.NoiseType.Perlin, 2.0f, 0.3f);
             PingPongNode perlinNode = G.pingPong(G.perlin().frequency((double) 0.015f), 4, 2.0, 0.5, 2.0, (double) 0.3f);
-            // Facade 4D always samples 4D simplex.
-            PingPongNode node4D = G.pingPong(G.simplex4D().frequency((double) 0.015f), 4, 2.0, 0.5, 2.0, (double) 0.3f);
+            // Facade 4D samples the configured noise type (4D Perlin here), so the Perlin node matches in 4D too.
             for (double[] p : points(1000, 4, 9, 2000)) {
                 assertEquals(perlin.getNoiseWithSeed(321, p[0], p[1], p[2]), perlinNode.evaluate3D(321, p[0], p[1], p[2]),
                         FRACTAL_TOLERANCE);
                 assertEquals(perlin.getNoiseWithSeed(321, p[0], p[1], p[2], p[3]),
-                        node4D.evaluate4D(321, p[0], p[1], p[2], p[3]), FRACTAL_TOLERANCE);
+                        perlinNode.evaluate4D(321, p[0], p[1], p[2], p[3]), FRACTAL_TOLERANCE);
             }
         }
 
