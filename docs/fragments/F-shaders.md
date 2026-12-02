@@ -1,0 +1,210 @@
+# GPU shaders: the Slang port
+
+The library ships a Slang port of the `FastNoiseLite` facade as **source**. It does not compile or run shaders itself.
+In the Dynamis engine, DynamisGPU dispatches GPU work: its `ShaderBuild` compiles the module to SPIR-V and Metal,
+and its `KernelLibrary` loads the result. This library has no dependency on DynamisGPU.
+
+## What it covers
+
+`fastnoiselite.slang` ports the facade's 2D and 3D paths:
+
+- **Noise types:** OpenSimplex2, OpenSimplex2S, Perlin, Value, ValueCubic and Cellular. Cellular includes all four
+  distance functions, all seven return types and jitter.
+- **Coordinate pipeline:** frequency scaling, the 2D OpenSimplex skew, and the 3D rotation types (None,
+  ImproveXYPlanes, ImproveXZPlanes, plus the default OpenSimplex2 rotation that `NoiseConfig` derives).
+- **Fractals:** FBm, Ridged, PingPong, Billow and HybridMulti, with weighted strength, ping-pong strength, the
+  facade's fractal bounding and its octave seed increments.
+- **Domain warp:** single, progressive and independent, for OpenSimplex2, OpenSimplex2Reduced and BasicGrid, in 2D
+  and 3D.
+
+It does not port 4D noise, the double-precision `Vector2d`/`Vector3d` warp, the transforms, the spatial utilities,
+the derivatives or the node graph.
+
+The module uses only 32-bit `int`, `uint` and `float`, with no FP64 and no INT64, so it builds for Metal as well as
+SPIR-V. Lattice cells are 32-bit ints.
+
+## Java API (`com.cognitivedynamics.noisegen.shaders`)
+
+| Member | Purpose |
+|---|---|
+| `NoiseShaders.slangSource()` | The module source. It is read from inside the library's JPMS module, so it works from a named module. |
+| `NoiseShaders.exampleKernelSource()` | The example kernel `noise_fill_2d.slang` (see below). |
+| `NoiseShaders.settingsWords(FastNoiseLite)` | The 16 `FnlSettings` words for a configured facade. Write them little-endian. |
+| `MODULE_FILE_NAME`, `EXAMPLE_KERNEL_FILE_NAME`, `SETTINGS_WORDS` | `"fastnoiselite.slang"`, `"noise_fill_2d.slang"`, `16`. |
+
+Write both files into one directory on the compiler's include path:
+
+```java
+Files.writeString(dir.resolve(NoiseShaders.MODULE_FILE_NAME), NoiseShaders.slangSource());
+Files.writeString(dir.resolve(NoiseShaders.EXAMPLE_KERNEL_FILE_NAME), NoiseShaders.exampleKernelSource());
+int[] words = NoiseShaders.settingsWords(noise);   // the same settings the Java facade uses
+```
+
+## Using the module from Slang
+
+The file has no `module` declaration, so both forms work:
+
+```slang
+#include "fastnoiselite.slang"   // DynamisGPU house style; also brings in the FNL_* macros
+// or
+import fastnoiselite;
+```
+
+Entry points mirror the facade:
+
+| Slang | Java |
+|---|---|
+| `FnlSettings fnlDefaultSettings()` | `new FastNoiseLite()` |
+| `float fnlGetNoise2D(FnlSettings s, float x, float y)` | `GetNoise(x, y)` |
+| `float fnlGetNoise3D(FnlSettings s, float x, float y, float z)` | `GetNoise(x, y, z)` |
+| `float fnlGetNoiseWithSeed2D(FnlSettings s, int seed, float x, float y)` | `getNoiseWithSeed(seed, x, y)` |
+| `float fnlGetNoiseWithSeed3D(FnlSettings s, int seed, float x, float y, float z)` | `getNoiseWithSeed(seed, x, y, z)` |
+| `float2 fnlDomainWarp2D(FnlSettings s, float2 p)` | `DomainWarp(Vector2)`, returning the warped position |
+| `float3 fnlDomainWarp3D(FnlSettings s, float3 p)` | `DomainWarp(Vector3)`, returning the warped position |
+
+As in the facade, `fractalType` selects the warp mode. `FNL_FRACTAL_DOMAIN_WARP_PROGRESSIVE` and
+`..._INDEPENDENT` select the fractal warps; any other value gives a single warp. For noise, the domain-warp fractal
+types mean no fractal. To warp and then sample with different fractal settings, use two settings structs, as you
+would use two facades in Java:
+
+```slang
+float2 p = fnlDomainWarp2D(warpSettings, float2(x, y));
+float v = fnlGetNoise2D(noiseSettings, p.x, p.y);
+```
+
+The helper functions (`fnlSingle*`, `fnlFractal2D`, ...) work in lattice space. They are visible, but they are not
+part of the stable API.
+
+### `FnlSettings`
+
+The struct has 16 32-bit fields, 64 bytes. The std140, std430 and scalar layouts are identical, and the field order
+matches `settingsWords`:
+
+| Word | Field | Type | Facade setter (default) |
+|---|---|---|---|
+| 0 | `seed` | int | `SetSeed` (1337) |
+| 1 | `frequency` | float | `SetFrequency` (0.01) |
+| 2 | `noiseType` | int | `SetNoiseType` (`FNL_NOISE_OPENSIMPLEX2` = 0) |
+| 3 | `rotationType3D` | int | `SetRotationType3D` (`FNL_ROTATION_NONE`) |
+| 4 | `fractalType` | int | `SetFractalType` (`FNL_FRACTAL_NONE`) |
+| 5 | `octaves` | int | `SetFractalOctaves` (3) |
+| 6 | `lacunarity` | float | `SetFractalLacunarity` (2) |
+| 7 | `gain` | float | `SetFractalGain` (0.5) |
+| 8 | `weightedStrength` | float | `SetFractalWeightedStrength` (0) |
+| 9 | `pingPongStrength` | float | `SetFractalPingPongStrength` (2) |
+| 10 | `cellularDistanceFunction` | int | `SetCellularDistanceFunction` (`EUCLIDEAN_SQ` = 1) |
+| 11 | `cellularReturnType` | int | `SetCellularReturnType` (`DISTANCE` = 1) |
+| 12 | `cellularJitter` | float | `SetCellularJitter` (1) |
+| 13 | `domainWarpType` | int | `SetDomainWarpType` (`FNL_DOMAIN_WARP_OPENSIMPLEX2`) |
+| 14 | `domainWarpAmp` | float | `SetDomainWarpAmp` (1) |
+| 15 | `reserved` | int | padding, ignored |
+
+The enum fields hold the ordinals of the Java enums. The `FNL_NOISE_*`, `FNL_ROTATION_*`, `FNL_FRACTAL_*`,
+`FNL_CELLULAR_DISTANCE_*`, `FNL_CELLULAR_RETURN_*` and `FNL_DOMAIN_WARP_*` constants name them. The fractal
+bounding is computed from `gain` and `octaves`, as `NoiseConfig` computes it.
+
+## Example kernel and DynamisGPU
+
+`noise_fill_2d.slang` fills a row-major grid: `o[i] = fnlGetNoise2D(s, originX + (i % width) * step, originY + (i / width) * step)`
+for `i < count`. It follows the DynamisGPU kernel ABI:
+
+- **Output:** slot 0 is the FP32 storage buffer `o` (`[[vk::binding(0, 0)]]`).
+- **Parameters:** the push-constant block comes last. On Metal it is `setBytes` at index 1. It has 22 little-endian
+  32-bit fields: the 16 `FnlSettings` words, then `width`, `count`, `originX`, `originY`, `step` and `pad`.
+  `ShaderBuild` accepts only scalar fields here, which is why the settings are flattened rather than nested.
+- **Dispatch:** local size is 64,1,1, and the kernel guards the final partial group. Dispatch `ceil(count / 64)`
+  groups.
+
+The `ShaderBuild` kernels-file line is:
+
+```
+noise_fill_2d noise_fill_2d.slang noise_fill_2d
+```
+
+The two files were built with `dynamis-gpu-shaders` 1.14.1:
+
+```
+java -cp dynamis-gpu-shaders-1.14.1.jar org.dynamisengine.gpu.shaders.ShaderBuild --src DIR --out OUT --kernels kernels.list
+```
+
+The result was a 48,796-byte SPIR-V module that passes `spirv-val` and 44,509 characters of Metal. The binding check
+passed, and the manifest recorded `local=64,1,1`, `buffers=o:0` and 22 parameter fields, from `seed:0:int32` to
+`pad:84:uint32`. To dispatch the kernel, load it with `KernelLibrary` and fill the parameter block from
+`NoiseShaders.settingsWords` followed by the grid fields.
+
+On-GPU parity is not tested here. It needs a device, so it belongs in DynamisGPU, where it can run on the Metal,
+MoltenVK and lavapipe backends: run `noise_fill_2d` and compare it with `FastNoiseLite.GetNoise` using the
+tolerances below. Include an Euclidean or `Distance2Div` cellular case there, since those depend on the device's
+`sqrt` and division.
+
+## Precision contract
+
+The Java facade keeps world coordinates in double until each lattice offset is cast to float. The shader is float
+throughout.
+
+- **Lattice space is exact.** Given the same lattice-space float coordinates, every generator matches Java bit for
+  bit, and so does every fractal at lacunarity 2. This holds when the build applies no floating-point contraction
+  and when `sqrt` and division round correctly. `ShaderBuild` meets the first condition (`-O0`, SPIR-V
+  `NoContraction`, Metal `contract(off)`). Apple GPUs also flush subnormals, which only matters for results near
+  2^-126.
+- **World space differs by float rounding.** The world-to-lattice steps (frequency multiply, 2D skew, 3D rotation,
+  non-power-of-two octave scaling) round to float. The output differs from Java by about that rounding, roughly
+  ulp(|x·f|)/2 per step, times the field's slope, and the difference grows linearly with `|x·f|`.
+
+Measured maximum |slang − java|, from the C++ build of the module on arm64 with slangc 2026.1. Each configuration
+was sampled at 24 random points per rotation (one rotation for 2D) and per band. P0 is the defaults (f = 0.01,
+3 octaves, lacunarity 2). "All" adds f = 0.023 with 5 octaves and lacunarity 2.13, and f = 0.0137 with 4 octaves
+and lacunarity 1.87.
+
+| Field, over all fractal types | \|x\| ≤ 1e3, P0 | \|x\| ≤ 1e3, all | \|x\| ≤ 1e4, all | \|x\| ≤ 1e5, all |
+|---|---|---|---|---|
+| OpenSimplex2 | 1.8e-5 | 5.2e-5 | 4.2e-4 | 2.6e-3 |
+| OpenSimplex2S | 7.0e-6 | 2.3e-5 | 1.7e-4 | 2.1e-3 |
+| Perlin | 4.2e-6 | 7.6e-6 | 6.4e-5 | 1.1e-3 |
+| Value | 4.2e-6 | 5.9e-6 | 1.3e-4 | 9.8e-4 |
+| ValueCubic | 1.9e-6 | 3.5e-6 | 3.3e-5 | 3.5e-4 |
+| Cellular (all distance and return types) | 4.1e-6 | 7.2e-6 | 7.1e-5 | 5.8e-4 |
+| Domain warp, \|Δ position\| / amplitude | 4.1e-6 | 2.6e-5 | 2.5e-4 | 2.9e-3 |
+
+At default settings, every configuration is within 1e-5 at |x| ≤ 1e3 except the OpenSimplex2 3D PingPong
+(1.8e-5) and Ridged (1.01e-5) fractals. These are the steepest fields, on a path that always applies the 3D
+rotation. The P0 warp figure is close to the output-rounding floor, ulp(1000)/2 / amplitude.
+
+Keep `|x · frequency · lacunarity^(octaves−1)|` well below 2^24 for a useful fractional part. Above 2^31 the int
+lattice cell overflows. For large worlds, rebase coordinates near the origin before sampling, as
+`DoublePrecisionNoise` does on the CPU.
+
+### Building the module outside DynamisGPU
+
+- **Optimization:** compile at `-O0`, as `ShaderBuild` does. Slang's optimizer can fold expressions such as
+  `(x + c) - c`.
+- **Contraction:** disable floating-point contraction. For SPIR-V, mark float add, subtract and fma
+  `NoContraction`. For Metal, use `#pragma METAL fp contract(off)`.
+- **C++ target** (`slangc -target cpp`): compile with `-std=c++20 -fwrapv -ffp-contract=off`. The hashes rely on
+  32-bit wraparound and on left shifts of negative ints, which C++ defines only with these flags.
+
+## Running the parity test
+
+`SlangParityTest` (in `noisegen-lib`) runs as part of `mvn -pl noisegen-lib verify` and needs `slangc` and
+`clang++`. It looks for `slangc` in the same order as `ShaderBuild`: `$SLANGC`, then `$VULKAN_SDK/bin/slangc`, then
+the newest `~/VulkanSDK/<version>/macOS/bin/slangc`, then `PATH`. A candidate must run `slangc -v`, so a broken
+install such as a `slangc` with a missing dylib is passed over. When the tools are missing, each test is aborted
+with the reason and reported as skipped, so CI without slangc still passes.
+
+The test proceeds as follows:
+
+1. It writes the module and the test harness (`src/test/resources/.../shaders/`) to a JUnit temp directory.
+2. It compiles them with `slangc -target cpp -O0` and `clang++ -O0 -std=c++20 -fwrapv -ffp-contract=off`.
+3. It streams requests as hex bit patterns to the harness and compares the results with Java at three levels:
+   - **Bit for bit:** the gradient tables, `fnlDefaultSettings` against `settingsWords(new FastNoiseLite())`, every
+     generator and cellular variant, and every fractal in lattice space.
+   - **Within tolerance:** facade noise and domain warp at |x| ≤ 1e3 and 1e4, with bounds about twice the maxima
+     above. The 1e5 band is reported but not asserted.
+   - **Compilation:** an every-function kernel (via `import`) and `noise_fill_2d` (via `#include`) compile to SPIR-V
+     that passes `spirv-val`, and compile to Metal source without `double`.
+
+The per-group maxima are printed to stdout and kept in `target/surefire-reports`. To run the test alone:
+
+```bash
+mvn -pl noisegen-lib test -Dtest=SlangParityTest -Dsurefire.failIfNoSpecifiedTests=false
+```
