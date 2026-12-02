@@ -119,12 +119,8 @@ public class HierarchicalNoise {
         level = clampLevel(level);
         float freq = levelFrequencies[level];
 
-        int originalSeed = noise.GetSeed();
-        noise.SetSeed(originalSeed + levelSeedOffsets[level]);
-        float value = noise.GetNoise(x * freq, y * freq);
-        noise.SetSeed(originalSeed);
-
-        return value;
+        int seed = noise.GetSeed() + levelSeedOffsets[level];
+        return noise.getNoiseWithSeed(seed, x * freq, y * freq);
     }
 
     /**
@@ -140,12 +136,8 @@ public class HierarchicalNoise {
         level = clampLevel(level);
         float freq = levelFrequencies[level];
 
-        int originalSeed = noise.GetSeed();
-        noise.SetSeed(originalSeed + levelSeedOffsets[level]);
-        float value = noise.GetNoise(x * freq, y * freq, z * freq);
-        noise.SetSeed(originalSeed);
-
-        return value;
+        int seed = noise.GetSeed() + levelSeedOffsets[level];
+        return noise.getNoiseWithSeed(seed, x * freq, y * freq, z * freq);
     }
 
     /**
@@ -159,17 +151,14 @@ public class HierarchicalNoise {
     public float sampleCumulative(float x, float y, int maxLevel) {
         maxLevel = clampLevel(maxLevel);
 
-        int originalSeed = noise.GetSeed();
+        int seed = noise.GetSeed();
         float value = 0f;
 
         for (int i = 0; i <= maxLevel; i++) {
             float freq = levelFrequencies[i];
             float amp = levelAmplitudes[i];
-            noise.SetSeed(originalSeed + levelSeedOffsets[i]);
-            value += noise.GetNoise(x * freq, y * freq) * amp;
+            value += noise.getNoiseWithSeed(seed + levelSeedOffsets[i], x * freq, y * freq) * amp;
         }
-
-        noise.SetSeed(originalSeed);
 
         return value / cumulativeAmplitudes[maxLevel];
     }
@@ -186,17 +175,14 @@ public class HierarchicalNoise {
     public float sampleCumulative(float x, float y, float z, int maxLevel) {
         maxLevel = clampLevel(maxLevel);
 
-        int originalSeed = noise.GetSeed();
+        int seed = noise.GetSeed();
         float value = 0f;
 
         for (int i = 0; i <= maxLevel; i++) {
             float freq = levelFrequencies[i];
             float amp = levelAmplitudes[i];
-            noise.SetSeed(originalSeed + levelSeedOffsets[i]);
-            value += noise.GetNoise(x * freq, y * freq, z * freq) * amp;
+            value += noise.getNoiseWithSeed(seed + levelSeedOffsets[i], x * freq, y * freq, z * freq) * amp;
         }
-
-        noise.SetSeed(originalSeed);
 
         return value / cumulativeAmplitudes[maxLevel];
     }
@@ -259,19 +245,16 @@ public class HierarchicalNoise {
         int startLevel = Math.min(nodeLevel, maxLevels - 1);
         int endLevel = Math.min(startLevel + maxDetailLevel, maxLevels - 1);
 
-        int originalSeed = noise.GetSeed();
+        int seed = noise.GetSeed();
         float value = 0f;
         float totalAmp = 0f;
 
         for (int i = startLevel; i <= endLevel; i++) {
             float freq = levelFrequencies[i];
             float amp = levelAmplitudes[i];
-            noise.SetSeed(originalSeed + levelSeedOffsets[i]);
-            value += noise.GetNoise(x * freq, y * freq) * amp;
+            value += noise.getNoiseWithSeed(seed + levelSeedOffsets[i], x * freq, y * freq) * amp;
             totalAmp += amp;
         }
-
-        noise.SetSeed(originalSeed);
 
         return totalAmp > 0 ? value / totalAmp : 0f;
     }
@@ -290,19 +273,16 @@ public class HierarchicalNoise {
         int startLevel = Math.min(nodeLevel, maxLevels - 1);
         int endLevel = Math.min(startLevel + maxDetailLevel, maxLevels - 1);
 
-        int originalSeed = noise.GetSeed();
+        int seed = noise.GetSeed();
         float value = 0f;
         float totalAmp = 0f;
 
         for (int i = startLevel; i <= endLevel; i++) {
             float freq = levelFrequencies[i];
             float amp = levelAmplitudes[i];
-            noise.SetSeed(originalSeed + levelSeedOffsets[i]);
-            value += noise.GetNoise(x * freq, y * freq, z * freq) * amp;
+            value += noise.getNoiseWithSeed(seed + levelSeedOffsets[i], x * freq, y * freq, z * freq) * amp;
             totalAmp += amp;
         }
-
-        noise.SetSeed(originalSeed);
 
         return totalAmp > 0 ? value / totalAmp : 0f;
     }
@@ -323,12 +303,8 @@ public class HierarchicalNoise {
         float freq = levelFrequencies[level];
         float amp = levelAmplitudes[level];
 
-        int originalSeed = noise.GetSeed();
-        noise.SetSeed(originalSeed + levelSeedOffsets[level]);
-        float value = noise.GetNoise(x * freq, y * freq) * amp;
-        noise.SetSeed(originalSeed);
-
-        return value;
+        int seed = noise.GetSeed() + levelSeedOffsets[level];
+        return noise.getNoiseWithSeed(seed, x * freq, y * freq) * amp;
     }
 
     /**
@@ -339,12 +315,8 @@ public class HierarchicalNoise {
         float freq = levelFrequencies[level];
         float amp = levelAmplitudes[level];
 
-        int originalSeed = noise.GetSeed();
-        noise.SetSeed(originalSeed + levelSeedOffsets[level]);
-        float value = noise.GetNoise(x * freq, y * freq, z * freq) * amp;
-        noise.SetSeed(originalSeed);
-
-        return value;
+        int seed = noise.GetSeed() + levelSeedOffsets[level];
+        return noise.getNoiseWithSeed(seed, x * freq, y * freq, z * freq) * amp;
     }
 
     /**

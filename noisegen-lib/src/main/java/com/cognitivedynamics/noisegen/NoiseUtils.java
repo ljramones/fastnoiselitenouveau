@@ -63,6 +63,14 @@ public final class NoiseUtils {
         return f >= 0 ? (int) f : (int) f - 1;
     }
 
+    /** Floor a finite coordinate to a signed 64-bit cell index. */
+    public static long floorCell(double coordinate) {
+        if (!(coordinate >= -0x1p63 && coordinate < 0x1p63)) {
+            throw new IllegalArgumentException("Cell coordinate outside the signed 64-bit range: " + coordinate);
+        }
+        return (long) Math.floor(coordinate);
+    }
+
     /** Nearest lattice point, with half-way ties rounded away from zero as in FastRound. */
     public static long roundLattice(double coordinate) {
         return coordinate < 0 ? (long) Math.ceil(coordinate - 0.5) : (long) Math.floor(coordinate + 0.5);

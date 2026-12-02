@@ -93,8 +93,7 @@ public class LODNoise {
      */
     public float getNoise(float x, float y, float distance) {
         int octaves = calculateOctaves(distance);
-        noise.SetFractalOctaves(octaves);
-        return noise.GetNoise(x, y);
+        return noise.getNoiseWithOctaves(octaves, x, y);
     }
 
     /**
@@ -108,8 +107,7 @@ public class LODNoise {
      */
     public float getNoise(float x, float y, float z, float distance) {
         int octaves = calculateOctaves(distance);
-        noise.SetFractalOctaves(octaves);
-        return noise.GetNoise(x, y, z);
+        return noise.getNoiseWithOctaves(octaves, x, y, z);
     }
 
     /**
@@ -124,8 +122,7 @@ public class LODNoise {
      */
     public float getNoise(float x, float y, float z, float w, float distance) {
         int octaves = calculateOctaves(distance);
-        noise.SetFractalOctaves(octaves);
-        return noise.GetNoise(x, y, z, w);
+        return noise.getNoiseWithOctaves(octaves, x, y, z, w);
     }
 
     /**
@@ -139,8 +136,7 @@ public class LODNoise {
      */
     public float getNoiseByScale(float x, float y, float scale) {
         int octaves = calculateOctavesByScale(scale);
-        noise.SetFractalOctaves(octaves);
-        return noise.GetNoise(x, y);
+        return noise.getNoiseWithOctaves(octaves, x, y);
     }
 
     /**
@@ -154,8 +150,7 @@ public class LODNoise {
      */
     public float getNoiseByScale(float x, float y, float z, float scale) {
         int octaves = calculateOctavesByScale(scale);
-        noise.SetFractalOctaves(octaves);
-        return noise.GetNoise(x, y, z);
+        return noise.getNoiseWithOctaves(octaves, x, y, z);
     }
 
     /**
@@ -168,8 +163,7 @@ public class LODNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoiseWithOctaves(float x, float y, int octaves) {
-        noise.SetFractalOctaves(clampOctaves(octaves));
-        return noise.GetNoise(x, y);
+        return noise.getNoiseWithOctaves(clampOctaves(octaves), x, y);
     }
 
     /**
@@ -182,8 +176,7 @@ public class LODNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoiseWithOctaves(float x, float y, float z, int octaves) {
-        noise.SetFractalOctaves(clampOctaves(octaves));
-        return noise.GetNoise(x, y, z);
+        return noise.getNoiseWithOctaves(clampOctaves(octaves), x, y, z);
     }
 
     /**

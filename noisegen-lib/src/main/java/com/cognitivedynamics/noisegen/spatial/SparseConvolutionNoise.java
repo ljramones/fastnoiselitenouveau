@@ -1,5 +1,8 @@
 package com.cognitivedynamics.noisegen.spatial;
 
+import static com.cognitivedynamics.noisegen.NoiseUtils.floorCell;
+import static com.cognitivedynamics.noisegen.NoiseUtils.foldCoordinate;
+
 /**
  * Sparse convolution noise generator.
  *
@@ -149,140 +152,82 @@ public class SparseConvolutionNoise {
      * @return Noise value in range approximately [-1, 1]
      */
     public float getNoise(double x, double y) {
-        // Handle double precision by using local coordinates
-        double cellSize = kernelRadius * 2;
-        double cellX = Math.floor(x / cellSize);
-        double cellY = Math.floor(y / cellSize);
-
-        float localX = (float) (x - cellX * cellSize);
-        float localY = (float) (y - cellY * cellSize);
-
-        // Offset seed based on cell for variation
-        int cellSeed = hashCell2D((int) cellX, (int) cellY);
-
-        return sample2DWithSeed(localX, localY, cellSeed);
+        return sample2D(x, y);
     }
 
-    /**
-     * Sample sparse convolution noise at 2D coordinates.
-     */
-    private float sample2D(float x, float y) {
-        return sample2DWithSeed(x, y, seed);
+    /** Get 3D noise at double-precision world coordinates. */
+    public float getNoise(double x, double y, double z) {
+        return sample3D(x, y, z);
     }
 
-    /**
-     * Sample 2D noise with specific seed.
-     */
-    private float sample2DWithSeed(float x, float y, int localSeed) {
+    private float sample2D(double x, double y) {
+        long cellX = floorCell(x);
+        long cellY = floorCell(y);
+        float localX = (float) (x - cellX);
+        float localY = (float) (y - cellY);
+        int radius = (int) Math.ceil(kernelRadius);
         float sum = 0f;
 
-        // Determine which cells to check
-        int cellRadius = (int) Math.ceil(kernelRadius);
-        int cellX = (int) Math.floor(x);
-        int cellY = (int) Math.floor(y);
-
-        // Check surrounding cells for impulses
-        for (int cy = cellY - cellRadius; cy <= cellY + cellRadius; cy++) {
-            for (int cx = cellX - cellRadius; cx <= cellX + cellRadius; cx++) {
-                sum += evaluateCell2D(x, y, cx, cy, localSeed);
+        // Hash global cell indices and measure distances in cell-local coordinates.
+        for (int dy = -radius; dy <= radius; dy++) {
+            int hashY = foldCoordinate(cellY + dy);
+            for (int dx = -radius; dx <= radius; dx++) {
+                int hashX = foldCoordinate(cellX + dx);
+                sum += evaluateCell2D(localX - dx, localY - dy, hashX, hashY);
             }
         }
-
-        // Normalize to approximately [-1, 1]
         return sum * 0.5f;
     }
 
-    /**
-     * Sample sparse convolution noise at 3D coordinates.
-     */
-    private float sample3D(float x, float y, float z) {
+    private float sample3D(double x, double y, double z) {
+        long cellX = floorCell(x);
+        long cellY = floorCell(y);
+        long cellZ = floorCell(z);
+        float localX = (float) (x - cellX);
+        float localY = (float) (y - cellY);
+        float localZ = (float) (z - cellZ);
+        int radius = (int) Math.ceil(kernelRadius);
         float sum = 0f;
 
-        int cellRadius = (int) Math.ceil(kernelRadius);
-        int cellX = (int) Math.floor(x);
-        int cellY = (int) Math.floor(y);
-        int cellZ = (int) Math.floor(z);
-
-        // Check surrounding cells for impulses
-        for (int cz = cellZ - cellRadius; cz <= cellZ + cellRadius; cz++) {
-            for (int cy = cellY - cellRadius; cy <= cellY + cellRadius; cy++) {
-                for (int cx = cellX - cellRadius; cx <= cellX + cellRadius; cx++) {
-                    sum += evaluateCell3D(x, y, z, cx, cy, cz);
+        for (int dz = -radius; dz <= radius; dz++) {
+            int hashZ = foldCoordinate(cellZ + dz);
+            for (int dy = -radius; dy <= radius; dy++) {
+                int hashY = foldCoordinate(cellY + dy);
+                for (int dx = -radius; dx <= radius; dx++) {
+                    int hashX = foldCoordinate(cellX + dx);
+                    sum += evaluateCell3D(localX - dx, localY - dy, localZ - dz, hashX, hashY, hashZ);
                 }
             }
         }
-
-        // Normalize to approximately [-1, 1]
         return sum * 0.3f;
     }
 
-    /**
-     * Evaluate contribution from a single 2D cell.
-     */
-    private float evaluateCell2D(float x, float y, int cellX, int cellY, int localSeed) {
-        // Hash to determine number of impulses in this cell
-        int cellHash = hash2D(cellX, cellY, localSeed);
-        int numImpulses = poissonCount(cellHash, density);
-
-        if (numImpulses == 0) {
-            return 0f;
-        }
-
+    private float evaluateCell2D(float x, float y, int cellX, int cellY) {
+        int count = poissonCount(hash2D(cellX, cellY, seed), density);
         float contribution = 0f;
-
-        // Evaluate each impulse
-        for (int i = 0; i < numImpulses; i++) {
-            int impulseHash = hash2D(cellX, cellY, localSeed + i * PRIME4);
-
-            // Random position within cell
-            float ix = cellX + hashToFloat(impulseHash);
-            float iy = cellY + hashToFloat(impulseHash * PRIME1);
-
-            // Random amplitude (-1 to 1)
-            float amplitude = hashToFloat(impulseHash * PRIME2) * 2f - 1f;
-
-            // Distance from sample point to impulse
-            float dx = x - ix;
-            float dy = y - iy;
-            float dist = (float) Math.sqrt(dx * dx + dy * dy);
-
-            // Apply kernel
-            contribution += amplitude * kernel(dist / kernelRadius);
+        for (int i = 0; i < count; i++) {
+            int hash = hash2D(cellX, cellY, seed + i * PRIME4);
+            float dx = x - hashToFloat(hash);
+            float dy = y - hashToFloat(hash * PRIME1);
+            float amplitude = hashToFloat(hash * PRIME2) * 2f - 1f;
+            float distance = (float) Math.sqrt(dx * dx + dy * dy);
+            contribution += amplitude * kernel(distance / kernelRadius);
         }
-
         return contribution;
     }
 
-    /**
-     * Evaluate contribution from a single 3D cell.
-     */
     private float evaluateCell3D(float x, float y, float z, int cellX, int cellY, int cellZ) {
-        int cellHash = hash3D(cellX, cellY, cellZ, seed);
-        int numImpulses = poissonCount(cellHash, density);
-
-        if (numImpulses == 0) {
-            return 0f;
-        }
-
+        int count = poissonCount(hash3D(cellX, cellY, cellZ, seed), density);
         float contribution = 0f;
-
-        for (int i = 0; i < numImpulses; i++) {
-            int impulseHash = hash3D(cellX, cellY, cellZ, seed + i * PRIME4);
-
-            float ix = cellX + hashToFloat(impulseHash);
-            float iy = cellY + hashToFloat(impulseHash * PRIME1);
-            float iz = cellZ + hashToFloat(impulseHash * PRIME2);
-
-            float amplitude = hashToFloat(impulseHash * PRIME3) * 2f - 1f;
-
-            float dx = x - ix;
-            float dy = y - iy;
-            float dz = z - iz;
-            float dist = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-            contribution += amplitude * kernel(dist / kernelRadius);
+        for (int i = 0; i < count; i++) {
+            int hash = hash3D(cellX, cellY, cellZ, seed + i * PRIME4);
+            float dx = x - hashToFloat(hash);
+            float dy = y - hashToFloat(hash * PRIME1);
+            float dz = z - hashToFloat(hash * PRIME2);
+            float amplitude = hashToFloat(hash * PRIME3) * 2f - 1f;
+            float distance = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+            contribution += amplitude * kernel(distance / kernelRadius);
         }
-
         return contribution;
     }
 
@@ -332,13 +277,6 @@ public class SparseConvolutionNoise {
         h = ((h >> 16) ^ h) * 0x45d9f3b;
         h = (h >> 16) ^ h;
         return h;
-    }
-
-    /**
-     * Hash for cell mixing with double precision support.
-     */
-    private int hashCell2D(int cellX, int cellY) {
-        return hash2D(cellX, cellY, seed * 31 + 17);
     }
 
     /**

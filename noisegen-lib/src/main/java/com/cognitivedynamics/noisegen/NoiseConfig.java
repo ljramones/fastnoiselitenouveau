@@ -109,6 +109,11 @@ public class NoiseConfig {
         return fractalBounding;
     }
 
+    /** Normalization for a sample with a caller-supplied octave count. */
+    public float getFractalBounding(int sampleOctaves) {
+        return sampleOctaves == octaves ? fractalBounding : calculateFractalBounding(sampleOctaves);
+    }
+
     public CellularDistanceFunction getCellularDistanceFunction() {
         return cellularDistanceFunction;
     }
@@ -160,7 +165,7 @@ public class NoiseConfig {
 
     public void setOctaves(int octaves) {
         this.octaves = octaves;
-        calculateFractalBounding();
+        fractalBounding = calculateFractalBounding(octaves);
     }
 
     public void setLacunarity(float lacunarity) {
@@ -169,7 +174,7 @@ public class NoiseConfig {
 
     public void setGain(float gain) {
         this.gain = gain;
-        calculateFractalBounding();
+        fractalBounding = calculateFractalBounding(octaves);
     }
 
     public void setWeightedStrength(float weightedStrength) {
@@ -203,7 +208,7 @@ public class NoiseConfig {
 
     // ==================== Internal Update Methods ====================
 
-    private void calculateFractalBounding() {
+    private float calculateFractalBounding(int octaves) {
         float g = FastAbs(gain);
         float amp = g;
         float ampFractal = 1.0f;
@@ -211,7 +216,7 @@ public class NoiseConfig {
             ampFractal += amp;
             amp *= g;
         }
-        fractalBounding = 1 / ampFractal;
+        return 1 / ampFractal;
     }
 
     private void updateTransformType3D() {

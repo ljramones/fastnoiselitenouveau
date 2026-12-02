@@ -28,7 +28,7 @@ An interactive JavaFX preview tool is included for exploring and visualizing all
 ./run-preview.sh
 
 # Or manually
-export JAVA_HOME=$(/usr/libexec/java_home -v 25)
+mvn -pl noisegen-lib -am install -DskipTests
 mvn -pl preview-tool javafx:run
 ```
 
@@ -86,7 +86,7 @@ Interactive JavaFX sample applications demonstrating real-world usage of the noi
 ./run-samples.sh
 
 # Or manually
-export JAVA_HOME=$(/usr/libexec/java_home -v 25)
+mvn -pl noisegen-lib -am install -DskipTests
 mvn -pl samples javafx:run
 ```
 
@@ -330,11 +330,13 @@ Historical benchmark results measured on an Apple M4 Max with 128 GB of unified 
 
 ### Maven Dependency
 
+With JDK 25 selected, run `mvn -pl noisegen-lib -am install` from the repository root to install the core JAR and parent POM in your local Maven repository.
+
 ```xml
 <dependency>
     <groupId>com.cognitivedynamics</groupId>
     <artifactId>fastnoiselitenouveau</artifactId>
-    <version>1.1.1</version>
+    <version>1.2.1</version>
 </dependency>
 ```
 
@@ -392,7 +394,7 @@ float[] velocity = turbulence.curl3D(x, y, z);
 mvn clean compile    # Compile
 mvn test             # Run all tests
 mvn package          # Build JAR
-mvn install          # Install to local repo (needed for preview-tool)
+mvn install          # Install all modules to the local Maven repository
 ```
 
 All three Maven modules target JDK 25.
@@ -408,7 +410,7 @@ mvn -pl noisegen-lib package
 
 ### Compatibility with v1.2.0
 
-Seeded output changes in the current sources. The 4D simplex hash uses all 32 seed bits, which also changes tiled textures. Graph simplex sources use the same coordinate transforms as the facade. Sampling retains double precision through lattice lookup, including across the former domain boundaries. Chunked noise inherits its generator’s seed. Wavelet sampling preserves local variation with large seeds, 4D FBm, Ridged, and PingPong honor octave weights, and graph dithering is repeatable at a given coordinate. Applications that persist seeds to recreate existing worlds can pin v1.2.0 or migrate their generated assets.
+Version 1.2.1 changes some seeded outputs. The 4D simplex hash uses all 32 seed bits, which also changes tiled textures. Graph simplex sources use the same coordinate transforms as the facade. Sampling retains double precision through lattice lookup, including across the former domain boundaries. Chunked noise inherits its generator’s seed. Wavelet sampling preserves local variation with large seeds, 4D FBm, Ridged, and PingPong honor octave weights, and graph dithering is repeatable at a given coordinate. Sparse convolution now samples the same field for float and double coordinates across cell boundaries. Applications that persist seeds to recreate existing worlds can pin v1.2.0 or migrate their generated assets.
 
 ---
 

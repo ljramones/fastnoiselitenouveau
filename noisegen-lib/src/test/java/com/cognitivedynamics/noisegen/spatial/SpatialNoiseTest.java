@@ -29,6 +29,34 @@ class SpatialNoiseTest {
     class ChunkedNoiseTests {
 
         @Test
+        void wideChunkLookupsMatchTheSamplerInEveryDimension() {
+            ChunkedNoise chunks = new ChunkedNoise(baseNoise, 1000);
+            long cx = 3_000_000_000L, cy = -4_000_000_000L;
+            double x = cx * 1000.0 + 10, y = cy * 1000.0 + 11;
+            assertArrayEquals(new long[] {cx, cy}, chunks.getChunkCoordsLong(x, y));
+            assertArrayEquals(new long[] {cx, cy, -1}, chunks.getChunkCoordsLong(x, y, -2));
+            assertArrayEquals(new long[] {cx, cy, -1, 2}, chunks.getChunkCoordsLong(x, y, -2, 2003));
+            assertEquals(baseNoise.getNoiseWithSeed(chunks.getChunkSeed(cx, cy), 10, 11),
+                    chunks.getNoise(x, y));
+            assertEquals(baseNoise.getNoiseWithSeed(chunks.getChunkSeed(cx, cy, -1), 10, 11, 998),
+                    chunks.getNoise(x, y, -2));
+            assertEquals(baseNoise.getNoiseWithSeed(chunks.getChunkSeed(cx, cy, -1, 2), 10, 11, 998, 3),
+                    chunks.getNoise(x, y, -2, 2003));
+        }
+
+        @Test
+        void legacyChunkLookupsAreExactOrReportOverflow() {
+            ChunkedNoise chunks = new ChunkedNoise(baseNoise, 1);
+            assertArrayEquals(new int[] {Integer.MIN_VALUE, Integer.MAX_VALUE},
+                    chunks.getChunkCoords(Integer.MIN_VALUE, Integer.MAX_VALUE));
+            assertThrows(ArithmeticException.class, () -> chunks.getChunkCoords(0x1p31, 0));
+            assertThrows(ArithmeticException.class, () -> chunks.getChunkCoords(0, 0, -0x1p31 - 1));
+            assertThrows(IllegalArgumentException.class, () -> chunks.getChunkCoordsLong(0x1p63, 0));
+            assertThrows(IllegalArgumentException.class, () -> chunks.getNoise(Double.NaN, 0));
+        }
+
+
+        @Test
         @DisplayName("should return valid noise values")
         void shouldReturnValidNoiseValues() {
             ChunkedNoise chunked = new ChunkedNoise(baseNoise, 1000.0);
@@ -115,6 +143,26 @@ class SpatialNoiseTest {
     @Nested
     @DisplayName("LODNoise tests")
     class LODNoiseTests {
+
+        @Test
+        void lodUsesTheRequestedOctavesWithoutChangingTheBaseField() {
+            LODNoise lod = new LODNoise(baseNoise, 8);
+            FastNoiseLite reference = new FastNoiseLite(baseNoise.GetSeed());
+            for (FastNoiseLite.FractalType type : FastNoiseLite.FractalType.values()) {
+                baseNoise.SetFractalType(type);
+                reference.SetFractalType(type);
+                baseNoise.SetFractalGain(-0.6f);
+                reference.SetFractalGain(-0.6f);
+                float before = baseNoise.GetNoise(43.25f, 17.75f);
+                reference.SetFractalOctaves(1);
+                assertEquals(reference.GetNoise(43.25f, 17.75f), lod.getNoise(43.25f, 17.75f, 2000f));
+                reference.SetFractalOctaves(8);
+                assertEquals(reference.GetNoise(10, 20, 30), lod.getNoiseByScale(10, 20, 30, 1));
+                assertEquals(reference.GetNoise(10, 20, 30, 40), lod.getNoise(10, 20, 30, 40, 0));
+                assertEquals(before, baseNoise.GetNoise(43.25f, 17.75f));
+            }
+        }
+
 
         @Test
         @DisplayName("should return max octaves at near distance")
@@ -578,6 +626,28 @@ class SpatialNoiseTest {
     @Nested
     @DisplayName("Integration tests")
     class IntegrationTests {
+
+        @Test
+        void hierarchyAndTurbulenceCanSampleAReadOnlyGenerator() {
+            // Catch even transient seed writes, without depending on thread scheduling.
+            FastNoiseLite readOnly = new FastNoiseLite() {
+                @Override
+                public void SetSeed(int seed) {
+                    fail("Sampling changed the base seed to " + seed);
+                }
+            };
+            HierarchicalNoise hierarchy = new HierarchicalNoise(readOnly, 6);
+            assertEquals(hierarchy.sampleLevel(10, 20, 0), hierarchy.sampleCumulative(10, 20, 0));
+            assertEquals(hierarchy.sampleLevel(10, 20, 30, 2), hierarchy.sampleOctreeNode(10, 20, 30, 2, 0));
+            assertTrue(Float.isFinite(hierarchy.sampleLevelDelta(10, 20, 3)));
+            TurbulenceNoise turbulence = new TurbulenceNoise(readOnly);
+            assertTrue(Float.isFinite(turbulence.warpedTurbulence(10, 20, 4, 30)));
+            assertTrue(Float.isFinite(turbulence.warpedTurbulence(10, 20, 30, 4, 30)));
+            for (float component : turbulence.curl3D(10, 20, 30)) {
+                assertTrue(Float.isFinite(component));
+            }
+        }
+
 
         @Test
         @DisplayName("ChunkedNoise and LODNoise can work together")

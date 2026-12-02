@@ -6,12 +6,12 @@
 
     <groupId>com.cognitivedynamics</groupId>
     <artifactId>fastnoiselitenouveau-parent</artifactId>
-    <version>1.2.0</version>
+    <version>1.2.1</version>
     <packaging>pom</packaging>
 
     <name>FastNoiseLite Nouveau Parent</name>
     <description>A modular Java refactoring of FastNoiseLite with extensions for procedural content generation</description>
-    <url>https://github.com/yourusername/fastnoiselitenouveau</url>
+    <url>https://github.com/ljramones/fastnoiselitenouveau</url>
 
     <modules>
         <module>noisegen-lib</module>
@@ -29,18 +29,17 @@
 
     <developers>
         <developer>
-            <id>yourusername</id>
-            <name>Your Name</name>
-            <email>your.email@example.com</email>
+            <id>ljramones</id>
+            <name>Larry Mitchell</name>
             <organization>Cognitive Dynamics</organization>
             <organizationUrl>https://cognitivedynamics.com</organizationUrl>
         </developer>
     </developers>
 
     <scm>
-        <connection>scm:git:git://github.com/yourusername/fastnoiselitenouveau.git</connection>
-        <developerConnection>scm:git:ssh://github.com:yourusername/fastnoiselitenouveau.git</developerConnection>
-        <url>https://github.com/yourusername/fastnoiselitenouveau/tree/main</url>
+        <connection>scm:git:https://github.com/ljramones/fastnoiselitenouveau.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/ljramones/fastnoiselitenouveau.git</developerConnection>
+        <url>https://github.com/ljramones/fastnoiselitenouveau</url>
     </scm>
 
     <properties>

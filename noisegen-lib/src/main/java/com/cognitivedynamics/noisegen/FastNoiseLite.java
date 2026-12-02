@@ -106,7 +106,8 @@ public class FastNoiseLite {
     // Generators (created lazily based on noise type)
     private NoiseGenerator simplexGen;
     private NoiseGenerator simplex2SGen;
-    private CellularNoiseGen cellularGen;
+    // Concurrent first samples must see the cellular generator's initialized settings.
+    private volatile CellularNoiseGen cellularGen;
     private NoiseGenerator perlinGen;
     private NoiseGenerator valueCubicGen;
     private NoiseGenerator valueGen;
@@ -297,6 +298,15 @@ public class FastNoiseLite {
 
     /** Samples world coordinates with an explicit seed and the current settings. */
     public float getNoiseWithSeed(int seed, double x, double y) {
+        return sample2D(seed, config.getOctaves(), x, y);
+    }
+
+    /** Samples world coordinates using an octave count local to this call. */
+    public float getNoiseWithOctaves(int octaves, double x, double y) {
+        return sample2D(config.getSeed(), octaves, x, y);
+    }
+
+    private float sample2D(int seed, int octaves, double x, double y) {
         x *= config.getFrequency();
         y *= config.getFrequency();
 
@@ -313,15 +323,11 @@ public class FastNoiseLite {
                 break;
         }
 
-        return sample2D(seed, x, y);
-    }
-
-    private float sample2D(int seed, double x, double y) {
         NoiseGenerator generator = getNoiseGenerator();
         NoiseTypes.FractalType type = config.getFractalType();
         return switch (type) {
             case FBm, Ridged, PingPong, Billow, HybridMulti ->
-                    new FractalProcessor(config, generator).sample2D(type, seed, x, y);
+                    new FractalProcessor(config, generator).sample2D(type, seed, octaves, x, y);
             default -> generator.single2D(seed, x, y);
         };
     }
@@ -336,6 +342,15 @@ public class FastNoiseLite {
 
     /** Samples world coordinates with an explicit seed and the current settings. */
     public float getNoiseWithSeed(int seed, double x, double y, double z) {
+        return sample3D(seed, config.getOctaves(), x, y, z);
+    }
+
+    /** Samples world coordinates using an octave count local to this call. */
+    public float getNoiseWithOctaves(int octaves, double x, double y, double z) {
+        return sample3D(config.getSeed(), octaves, x, y, z);
+    }
+
+    private float sample3D(int seed, int octaves, double x, double y, double z) {
         x *= config.getFrequency();
         y *= config.getFrequency();
         z *= config.getFrequency();
@@ -371,15 +386,11 @@ public class FastNoiseLite {
                 break;
         }
 
-        return sample3D(seed, x, y, z);
-    }
-
-    private float sample3D(int seed, double x, double y, double z) {
         NoiseGenerator generator = getNoiseGenerator();
         NoiseTypes.FractalType type = config.getFractalType();
         return switch (type) {
             case FBm, Ridged, PingPong, Billow, HybridMulti ->
-                    new FractalProcessor(config, generator).sample3D(type, seed, x, y, z);
+                    new FractalProcessor(config, generator).sample3D(type, seed, octaves, x, y, z);
             default -> generator.single3D(seed, x, y, z);
         };
     }
@@ -403,20 +414,25 @@ public class FastNoiseLite {
 
     /** Samples world coordinates with an explicit seed and the current settings. */
     public float getNoiseWithSeed(int seed, double x, double y, double z, double w) {
+        return sample4D(seed, config.getOctaves(), x, y, z, w);
+    }
+
+    /** Samples world coordinates using an octave count local to this call. */
+    public float getNoiseWithOctaves(int octaves, double x, double y, double z, double w) {
+        return sample4D(config.getSeed(), octaves, x, y, z, w);
+    }
+
+    private float sample4D(int seed, int octaves, double x, double y, double z, double w) {
         x *= config.getFrequency();
         y *= config.getFrequency();
         z *= config.getFrequency();
         w *= config.getFrequency();
 
-        return sample4D(seed, x, y, z, w);
-    }
-
-    private float sample4D(int seed, double x, double y, double z, double w) {
         NoiseGenerator generator = get4DNoiseGenerator();
         NoiseTypes.FractalType type = config.getFractalType();
         return switch (type) {
             case FBm, Ridged, PingPong, Billow, HybridMulti ->
-                    new FractalProcessor(config, generator).sample4D(type, seed, x, y, z, w);
+                    new FractalProcessor(config, generator).sample4D(type, seed, octaves, x, y, z, w);
             default -> generator.single4D(seed, x, y, z, w);
         };
     }

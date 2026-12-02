@@ -82,11 +82,10 @@ public class TurbulenceNoise {
         float freq = frequency;
         float maxValue = 0f;
 
-        int originalSeed = noise.GetSeed();
+        int seed = noise.GetSeed();
 
         for (int i = 0; i < octaves; i++) {
-            noise.SetSeed(originalSeed + i * 31);
-            float n = Math.abs(noise.GetNoise(x * freq, y * freq));
+            float n = Math.abs(noise.getNoiseWithSeed(seed + i * 31, x * freq, y * freq));
             sum += n * amp;
             maxValue += amp;
 
@@ -94,7 +93,6 @@ public class TurbulenceNoise {
             amp *= persistence;
         }
 
-        noise.SetSeed(originalSeed);
         return sum / maxValue;
     }
 
@@ -107,11 +105,10 @@ public class TurbulenceNoise {
         float freq = frequency;
         float maxValue = 0f;
 
-        int originalSeed = noise.GetSeed();
+        int seed = noise.GetSeed();
 
         for (int i = 0; i < octaves; i++) {
-            noise.SetSeed(originalSeed + i * 31);
-            float n = Math.abs(noise.GetNoise(x * freq, y * freq, z * freq));
+            float n = Math.abs(noise.getNoiseWithSeed(seed + i * 31, x * freq, y * freq, z * freq));
             sum += n * amp;
             maxValue += amp;
 
@@ -119,7 +116,6 @@ public class TurbulenceNoise {
             amp *= persistence;
         }
 
-        noise.SetSeed(originalSeed);
         return sum / maxValue;
     }
 
@@ -176,32 +172,26 @@ public class TurbulenceNoise {
      */
     public float[] curl3D(float x, float y, float z) {
         // Sample noise at offset positions for gradient estimation
-        // Using two independent noise fields for 3D curl
 
-        int originalSeed = noise.GetSeed();
+        int seed = noise.GetSeed();
 
         // First potential field (for curl y and z components)
-        noise.SetSeed(originalSeed);
-        float p1_y1 = noise.GetNoise(x, y + EPSILON, z);
-        float p1_y2 = noise.GetNoise(x, y - EPSILON, z);
-        float p1_z1 = noise.GetNoise(x, y, z + EPSILON);
-        float p1_z2 = noise.GetNoise(x, y, z - EPSILON);
+        float p1_y1 = noise.getNoiseWithSeed(seed, x, y + EPSILON, z);
+        float p1_y2 = noise.getNoiseWithSeed(seed, x, y - EPSILON, z);
+        float p1_z1 = noise.getNoiseWithSeed(seed, x, y, z + EPSILON);
+        float p1_z2 = noise.getNoiseWithSeed(seed, x, y, z - EPSILON);
 
         // Second potential field (for curl x and z components)
-        noise.SetSeed(originalSeed + 1000);
-        float p2_x1 = noise.GetNoise(x + EPSILON, y, z);
-        float p2_x2 = noise.GetNoise(x - EPSILON, y, z);
-        float p2_z1 = noise.GetNoise(x, y, z + EPSILON);
-        float p2_z2 = noise.GetNoise(x, y, z - EPSILON);
+        float p2_x1 = noise.getNoiseWithSeed(seed + 1000, x + EPSILON, y, z);
+        float p2_x2 = noise.getNoiseWithSeed(seed + 1000, x - EPSILON, y, z);
+        float p2_z1 = noise.getNoiseWithSeed(seed + 1000, x, y, z + EPSILON);
+        float p2_z2 = noise.getNoiseWithSeed(seed + 1000, x, y, z - EPSILON);
 
         // Third potential field (for curl x and y components)
-        noise.SetSeed(originalSeed + 2000);
-        float p3_x1 = noise.GetNoise(x + EPSILON, y, z);
-        float p3_x2 = noise.GetNoise(x - EPSILON, y, z);
-        float p3_y1 = noise.GetNoise(x, y + EPSILON, z);
-        float p3_y2 = noise.GetNoise(x, y - EPSILON, z);
-
-        noise.SetSeed(originalSeed);
+        float p3_x1 = noise.getNoiseWithSeed(seed + 2000, x + EPSILON, y, z);
+        float p3_x2 = noise.getNoiseWithSeed(seed + 2000, x - EPSILON, y, z);
+        float p3_y1 = noise.getNoiseWithSeed(seed + 2000, x, y + EPSILON, z);
+        float p3_y2 = noise.getNoiseWithSeed(seed + 2000, x, y - EPSILON, z);
 
         // Compute curl components
         // curl_x = dPz/dy - dPy/dz
@@ -278,15 +268,11 @@ public class TurbulenceNoise {
      * @return Warped turbulence value
      */
     public float warpedTurbulence(float x, float y, int octaves, float warpAmplitude) {
-        int originalSeed = noise.GetSeed();
+        int seed = noise.GetSeed();
 
         // First pass: generate warp offsets
-        noise.SetSeed(originalSeed + 100);
-        float warpX = noise.GetNoise(x * frequency, y * frequency) * warpAmplitude;
-        noise.SetSeed(originalSeed + 200);
-        float warpY = noise.GetNoise(x * frequency, y * frequency) * warpAmplitude;
-
-        noise.SetSeed(originalSeed);
+        float warpX = noise.getNoiseWithSeed(seed + 100, x * frequency, y * frequency) * warpAmplitude;
+        float warpY = noise.getNoiseWithSeed(seed + 200, x * frequency, y * frequency) * warpAmplitude;
 
         // Second pass: sample turbulence at warped coordinates
         return perlinTurbulence(x + warpX, y + warpY, octaves);
@@ -296,16 +282,11 @@ public class TurbulenceNoise {
      * 3D warped turbulence.
      */
     public float warpedTurbulence(float x, float y, float z, int octaves, float warpAmplitude) {
-        int originalSeed = noise.GetSeed();
+        int seed = noise.GetSeed();
 
-        noise.SetSeed(originalSeed + 100);
-        float warpX = noise.GetNoise(x * frequency, y * frequency, z * frequency) * warpAmplitude;
-        noise.SetSeed(originalSeed + 200);
-        float warpY = noise.GetNoise(x * frequency, y * frequency, z * frequency) * warpAmplitude;
-        noise.SetSeed(originalSeed + 300);
-        float warpZ = noise.GetNoise(x * frequency, y * frequency, z * frequency) * warpAmplitude;
-
-        noise.SetSeed(originalSeed);
+        float warpX = noise.getNoiseWithSeed(seed + 100, x * frequency, y * frequency, z * frequency) * warpAmplitude;
+        float warpY = noise.getNoiseWithSeed(seed + 200, x * frequency, y * frequency, z * frequency) * warpAmplitude;
+        float warpZ = noise.getNoiseWithSeed(seed + 300, x * frequency, y * frequency, z * frequency) * warpAmplitude;
 
         return perlinTurbulence(x + warpX, y + warpY, z + warpZ, octaves);
     }

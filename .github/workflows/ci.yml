@@ -18,3 +18,9 @@ jobs:
           cache: maven
       - name: Verify all Maven modules
         run: mvn --batch-mode --no-transfer-progress verify
+      - name: Check launcher dependency resolution from a clean Maven repository
+        run: |
+          for launcher in run-preview.sh run-samples.sh; do
+            "./$launcher" --batch-mode --no-transfer-progress \
+              "-Dmaven.repo.local=$RUNNER_TEMP/$launcher-m2" -Djavafx.skip=true
+          done

@@ -2,6 +2,7 @@ package com.cognitivedynamics.noisegen.spatial;
 
 import com.cognitivedynamics.noisegen.FastNoiseLite;
 
+import static com.cognitivedynamics.noisegen.NoiseUtils.floorCell;
 import static com.cognitivedynamics.noisegen.NoiseUtils.foldCoordinate;
 
 /**
@@ -87,15 +88,15 @@ public class ChunkedNoise {
      */
     public float getNoise(double worldX, double worldY) {
         // Calculate chunk coordinates
-        long chunkX = (long) Math.floor(worldX / chunkSize);
-        long chunkY = (long) Math.floor(worldY / chunkSize);
+        long chunkX = floorCell(worldX / chunkSize);
+        long chunkY = floorCell(worldY / chunkSize);
 
         // Calculate local coordinates within chunk
         float localX = (float) (worldX - (chunkX * chunkSize));
         float localY = (float) (worldY - (chunkY * chunkSize));
 
         // Mix seed with chunk coordinates
-        int chunkSeed = mixSeed(baseSeed, chunkX, chunkY, 0, 0);
+        int chunkSeed = getChunkSeed(chunkX, chunkY);
         return noise.getNoiseWithSeed(chunkSeed, localX, localY);
     }
 
@@ -108,15 +109,15 @@ public class ChunkedNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(double worldX, double worldY, double worldZ) {
-        long chunkX = (long) Math.floor(worldX / chunkSize);
-        long chunkY = (long) Math.floor(worldY / chunkSize);
-        long chunkZ = (long) Math.floor(worldZ / chunkSize);
+        long chunkX = floorCell(worldX / chunkSize);
+        long chunkY = floorCell(worldY / chunkSize);
+        long chunkZ = floorCell(worldZ / chunkSize);
 
         float localX = (float) (worldX - (chunkX * chunkSize));
         float localY = (float) (worldY - (chunkY * chunkSize));
         float localZ = (float) (worldZ - (chunkZ * chunkSize));
 
-        int chunkSeed = mixSeed(baseSeed, chunkX, chunkY, chunkZ, 0);
+        int chunkSeed = getChunkSeed(chunkX, chunkY, chunkZ);
         return noise.getNoiseWithSeed(chunkSeed, localX, localY, localZ);
     }
 
@@ -130,17 +131,17 @@ public class ChunkedNoise {
      * @return Noise value in range [-1, 1]
      */
     public float getNoise(double worldX, double worldY, double worldZ, double worldW) {
-        long chunkX = (long) Math.floor(worldX / chunkSize);
-        long chunkY = (long) Math.floor(worldY / chunkSize);
-        long chunkZ = (long) Math.floor(worldZ / chunkSize);
-        long chunkW = (long) Math.floor(worldW / chunkSize);
+        long chunkX = floorCell(worldX / chunkSize);
+        long chunkY = floorCell(worldY / chunkSize);
+        long chunkZ = floorCell(worldZ / chunkSize);
+        long chunkW = floorCell(worldW / chunkSize);
 
         float localX = (float) (worldX - (chunkX * chunkSize));
         float localY = (float) (worldY - (chunkY * chunkSize));
         float localZ = (float) (worldZ - (chunkZ * chunkSize));
         float localW = (float) (worldW - (chunkW * chunkSize));
 
-        int chunkSeed = mixSeed(baseSeed, chunkX, chunkY, chunkZ, chunkW);
+        int chunkSeed = getChunkSeed(chunkX, chunkY, chunkZ, chunkW);
         return noise.getNoiseWithSeed(chunkSeed, localX, localY, localZ, localW);
     }
 
@@ -150,12 +151,14 @@ public class ChunkedNoise {
      *
      * @param worldX X coordinate in world space
      * @param worldY Y coordinate in world space
+     * @throws ArithmeticException if a chunk index requires more than 32 bits
+     * @see #getChunkCoordsLong(double, double)
      * @return Array of [chunkX, chunkY]
      */
     public int[] getChunkCoords(double worldX, double worldY) {
         return new int[] {
-            (int) Math.floor(worldX / chunkSize),
-            (int) Math.floor(worldY / chunkSize)
+            Math.toIntExact(floorCell(worldX / chunkSize)),
+            Math.toIntExact(floorCell(worldY / chunkSize))
         };
     }
 
@@ -165,13 +168,15 @@ public class ChunkedNoise {
      * @param worldX X coordinate in world space
      * @param worldY Y coordinate in world space
      * @param worldZ Z coordinate in world space
+     * @throws ArithmeticException if a chunk index requires more than 32 bits
+     * @see #getChunkCoordsLong(double, double, double)
      * @return Array of [chunkX, chunkY, chunkZ]
      */
     public int[] getChunkCoords(double worldX, double worldY, double worldZ) {
         return new int[] {
-            (int) Math.floor(worldX / chunkSize),
-            (int) Math.floor(worldY / chunkSize),
-            (int) Math.floor(worldZ / chunkSize)
+            Math.toIntExact(floorCell(worldX / chunkSize)),
+            Math.toIntExact(floorCell(worldY / chunkSize)),
+            Math.toIntExact(floorCell(worldZ / chunkSize))
         };
     }
 
@@ -197,6 +202,48 @@ public class ChunkedNoise {
      */
     public int getChunkSeed(int chunkX, int chunkY, int chunkZ) {
         return mixSeed(baseSeed, chunkX, chunkY, chunkZ, 0);
+    }
+
+    /** Signed 64-bit chunk indices used by the 2D sampler. */
+    public long[] getChunkCoordsLong(double worldX, double worldY) {
+        return new long[] {
+            floorCell(worldX / chunkSize),
+            floorCell(worldY / chunkSize)
+        };
+    }
+
+    /** Seed used by the 2D sampler for these signed 64-bit chunk indices. */
+    public int getChunkSeed(long chunkX, long chunkY) {
+        return mixSeed(baseSeed, chunkX, chunkY, 0, 0);
+    }
+
+    /** Signed 64-bit chunk indices used by the 3D sampler. */
+    public long[] getChunkCoordsLong(double worldX, double worldY, double worldZ) {
+        return new long[] {
+            floorCell(worldX / chunkSize),
+            floorCell(worldY / chunkSize),
+            floorCell(worldZ / chunkSize)
+        };
+    }
+
+    /** Seed used by the 3D sampler for these signed 64-bit chunk indices. */
+    public int getChunkSeed(long chunkX, long chunkY, long chunkZ) {
+        return mixSeed(baseSeed, chunkX, chunkY, chunkZ, 0);
+    }
+
+    /** Signed 64-bit chunk indices used by the 4D sampler. */
+    public long[] getChunkCoordsLong(double worldX, double worldY, double worldZ, double worldW) {
+        return new long[] {
+            floorCell(worldX / chunkSize),
+            floorCell(worldY / chunkSize),
+            floorCell(worldZ / chunkSize),
+            floorCell(worldW / chunkSize)
+        };
+    }
+
+    /** Seed used by the 4D sampler for these signed 64-bit chunk indices. */
+    public int getChunkSeed(long chunkX, long chunkY, long chunkZ, long chunkW) {
+        return mixSeed(baseSeed, chunkX, chunkY, chunkZ, chunkW);
     }
 
     /**

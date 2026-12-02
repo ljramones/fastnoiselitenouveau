@@ -84,17 +84,29 @@ public class FractalProcessor {
     }
 
     public float sample2D(FractalType type, int seed, double x, double y) {
-        return accumulate(type, seed, true,
+        return sample2D(type, seed, config.getOctaves(), x, y);
+    }
+
+    public float sample2D(FractalType type, int seed, int octaves, double x, double y) {
+        return accumulate(type, seed, octaves, true,
                 (octaveSeed, scale) -> generator.single2D(octaveSeed, x * scale, y * scale));
     }
 
     public float sample3D(FractalType type, int seed, double x, double y, double z) {
-        return accumulate(type, seed, false,
+        return sample3D(type, seed, config.getOctaves(), x, y, z);
+    }
+
+    public float sample3D(FractalType type, int seed, int octaves, double x, double y, double z) {
+        return accumulate(type, seed, octaves, false,
                 (octaveSeed, scale) -> generator.single3D(octaveSeed, x * scale, y * scale, z * scale));
     }
 
     public float sample4D(FractalType type, int seed, double x, double y, double z, double w) {
-        return accumulate(type, seed, false,
+        return sample4D(type, seed, config.getOctaves(), x, y, z, w);
+    }
+
+    public float sample4D(FractalType type, int seed, int octaves, double x, double y, double z, double w) {
+        return accumulate(type, seed, octaves, false,
                 (octaveSeed, scale) -> generator.single4D(octaveSeed, x * scale, y * scale, z * scale, w * scale));
     }
 
@@ -103,13 +115,13 @@ public class FractalProcessor {
         float sample(int seed, double scale);
     }
 
-    private float accumulate(FractalType type, int seed, boolean clampFBmWeight, Octave octave) {
+    private float accumulate(FractalType type, int seed, int octaves, boolean clampFBmWeight, Octave octave) {
         if (type == FractalType.HybridMulti) {
             float sum = octave.sample(seed++, 1) + 1;
             float weight = sum;
             float amplitude = config.getGain();
             double scale = config.getLacunarity();
-            for (int i = 1; i < config.getOctaves(); i++) {
+            for (int i = 1; i < octaves; i++) {
                 weight = Math.min(weight, 1f);
                 float signal = (octave.sample(seed++, scale) + 1) * amplitude;
                 sum += weight * signal;
@@ -117,13 +129,13 @@ public class FractalProcessor {
                 amplitude *= config.getGain();
                 scale *= config.getLacunarity();
             }
-            return sum * config.getFractalBounding() - 1;
+            return sum * config.getFractalBounding(octaves) - 1;
         }
 
         float sum = 0;
-        float amplitude = config.getFractalBounding();
+        float amplitude = config.getFractalBounding(octaves);
         double scale = 1;
-        for (int i = 0; i < config.getOctaves(); i++) {
+        for (int i = 0; i < octaves; i++) {
             float value = octave.sample(seed++, scale);
             float weight;
             switch (type) {

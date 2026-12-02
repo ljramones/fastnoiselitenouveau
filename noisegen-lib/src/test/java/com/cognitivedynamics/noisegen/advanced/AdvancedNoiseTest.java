@@ -173,6 +173,36 @@ class AdvancedNoiseTest {
     class SparseConvolutionNoiseTests {
 
         @Test
+        void floatAndDoubleOverloadsSampleTheSameField() {
+            SparseConvolutionNoise noise = new SparseConvolutionNoise(42);
+            for (float x : new float[] {-12.75f, 0f, 2.75f, 10.5f, 8_388_609f}) {
+                assertEquals(noise.getNoise(x, 1.25f), noise.getNoise((double) x, 1.25));
+                assertEquals(noise.getNoise(x, 1.25f, -3f), noise.getNoise((double) x, 1.25, -3.0));
+            }
+        }
+
+        @Test
+        void convolutionIsContinuousAcrossPositiveAndNegativeCellBoundaries() {
+            SparseConvolutionNoise noise = new SparseConvolutionNoise(42);
+            for (double boundary : new double[] {-10, -5, -1, 0, 1, 5, 10}) {
+                double left = boundary - 0.000001;
+                double right = boundary + 0.000001;
+                assertEquals(noise.getNoise(left, 1.25), noise.getNoise(right, 1.25), 0.00001f);
+                assertEquals(noise.getNoise(1.25, left, -3.0), noise.getNoise(1.25, right, -3.0), 0.00001f);
+            }
+        }
+
+        @Test
+        void wideCellIndicesPreserveLocalVariationAndHighBits() {
+            SparseConvolutionNoise noise = new SparseConvolutionNoise(42, 1, 2.5f);
+            double x = 1_000_000_000_000.25;
+            assertNotEquals(noise.getNoise(x, 1.25), noise.getNoise(x + 0.125, 1.25));
+            assertNotEquals(noise.getNoise(x, 1.25), noise.getNoise(x + 0x1p32, 1.25));
+            assertNotEquals(noise.getNoise(-x, 1.25, 3.5), noise.getNoise(-x + 0.125, 1.25, 3.5));
+        }
+
+
+        @Test
         @DisplayName("Constructor with default parameters")
         void constructorWithDefaults() {
             SparseConvolutionNoise noise = new SparseConvolutionNoise(1337);

@@ -350,7 +350,7 @@ import com.cognitivedynamics.noisegen.spatial.*;
 ```
 
 ### ChunkedNoise
-Handle infinite worlds without float precision loss.
+Chunk indices are signed 64-bit integers. Use the long-coordinate accessors for large worlds. The legacy int-coordinate accessors throw `ArithmeticException` when an index exceeds their range.
 
 ```java
 FastNoiseLite base = new FastNoiseLite(1337);
@@ -359,8 +359,10 @@ ChunkedNoise chunked = new ChunkedNoise(base, 1000.0);  // chunk size
 // Works at huge coordinates without precision loss
 float value = chunked.getNoise(1_000_000_000.0, 2_500_000_000.0);
 
-// 3D
-float value3D = chunked.getNoise3D(x, y, z);
+// Inspect the exact chunk and seed used by the 3D sampler.
+long[] chunk = chunked.getChunkCoordsLong(x, y, z);
+int seed = chunked.getChunkSeed(chunk[0], chunk[1], chunk[2]);
+float value3D = chunked.getNoise(x, y, z);
 ```
 
 ### DoublePrecisionNoise
@@ -400,21 +402,18 @@ Available gradients:
 - `TiledNoise.HEAT_GRADIENT`
 
 ### LODNoise
-Distance-based level of detail (reduces octaves with distance).
+Distance-based level of detail selects an octave count for each sample. Other users of the base generator keep its configured octave count.
 
 ```java
 FastNoiseLite base = new FastNoiseLite(1337);
+base.SetFractalType(FastNoiseLite.FractalType.FBm);
 base.SetFractalOctaves(8);
 
-LODNoise lod = new LODNoise(base, 8);  // max octaves
+LODNoise lod = new LODNoise(base, 8, 1, 0f, 1000f);
 
 // Near = full detail, far = fewer octaves
 float near = lod.getNoise(x, y, 0.0f);     // 8 octaves
-float far = lod.getNoise(x, y, 500.0f);    // ~2 octaves
-
-// Configure LOD distances
-lod.setMaxDistance(1000f);
-lod.setMinOctaves(1);
+float far = lod.getNoise(x, y, 500.0f);    // 5 octaves
 ```
 
 ### TurbulenceNoise
@@ -435,8 +434,8 @@ float[] curl2D = turbulence.curl2D(x, y);
 float[] curl3D = turbulence.curl3D(x, y, z);
 // curl3D[0] = vx, curl3D[1] = vy, curl3D[2] = vz
 
-// 4D curl with time
-float[] curl3DAnimated = turbulence.curl3D(x, y, z, time);
+// 4D turbulence with time
+float animated = turbulence.perlinTurbulence(x, y, z, time, 4);
 
 // Multi-octave curl (FBm-style)
 float[] curlFBm = turbulence.curlFBm3D(x, y, z, 4);  // 4 octaves
@@ -471,11 +470,10 @@ Memory-efficient noise with constant memory usage.
 SparseConvolutionNoise sparse = new SparseConvolutionNoise(1337);
 
 float value = sparse.getNoise(x, y);
-float value3D = sparse.getNoise3D(x, y, z);
+float value3D = sparse.getNoise(x, y, z);
 
-// Configure kernel
-sparse.setKernelSize(3);
-sparse.setFeatureDensity(1.0f);
+// Configure impulse density and kernel radius.
+SparseConvolutionNoise dense = new SparseConvolutionNoise(1337, 1.0f, 3.0f);
 ```
 
 ---
