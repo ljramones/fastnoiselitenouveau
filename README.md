@@ -4,6 +4,17 @@ A modular Java refactoring of [FastNoiseLite](https://github.com/Auburn/FastNois
 The original was a 2600-line library with little in code documentation, and this refactoring aims to improve maintainability, performance, and usability. It also includes a comprehensive guide for using the library. I needed additional noise generators and algorithms for my own projects.
 I still have to push this to Maven Central, but you can use it directly from GitHub.
 
+## What's New in 1.3
+
+- **Deterministic, versioned output.** The same settings, seed and coordinates give bit-identical results on every JDK 25+ platform. `NoiseVersion.ALGORITHM_VERSION` (now 2) tells you when seeded output changes, and `NoiseSeeds` turns 64-bit world seeds into well-mixed int seeds. See [COMPATIBILITY.md](docs/COMPATIBILITY.md) and [Seeds and Versioning](docs/COMPLETE_API_REFERENCE.md#seeds-and-versioning).
+- **Real 4D for every noise type, 4D domain warp and 1D noise.** Perlin, Value, ValueCubic and Cellular no longer fall back to 4D simplex; `DomainWarp` accepts `Vector4`/`Vector4d`; `GetNoise(x)` samples a 1D profile. See [4D Noise](docs/COMPLETE_API_REFERENCE.md#4d-noise) and [1D Noise](docs/COMPLETE_API_REFERENCE.md#1d-noise).
+- **Bulk fills and optional SIMD.** `fillGrid2D/3D/4D` and `fillLine*` write into your own `float[]` without allocating, optionally in parallel, and run SIMD kernels under `--add-modules jdk.incubator.vector`, always bit-identical to single-point sampling. See [Bulk Fills and Fields](docs/COMPLETE_API_REFERENCE.md#bulk-fills-and-fields) and [SIMD Acceleration](docs/COMPLETE_API_REFERENCE.md#simd-acceleration).
+- **Graph parity, `NoiseSettings` and JSON.** New graph nodes cover every facade feature (ping-pong, weighted FBm, simplex rotation, gradient warp, whole-configuration, wavelet and sparse-convolution sources). Settings and graphs save to and load from JSON. See [Facade Parity Nodes](docs/NODE_GRAPH_API.md#facade-parity-nodes), [NoiseSettings](docs/COMPLETE_API_REFERENCE.md#noisesettings) and [JSON](docs/COMPLETE_API_REFERENCE.md#json-serialization).
+- **Analytic derivatives everywhere.** `NoiseDerivatives` returns analytic gradients for every noise type and fractal in 2D and 3D, with values equal to `GetNoise`, plus allocation-free array variants. See [Noise Derivatives](docs/COMPLETE_API_REFERENCE.md#noise-derivatives).
+- **GPU shaders.** A Slang port of the facade ships in the jar as source, with a CPU parity test and a precision contract. See [SHADERS.md](docs/SHADERS.md).
+
+Some seeded outputs differ from 1.2; read [Compatibility and seeded worlds](#compatibility-and-seeded-worlds) before upgrading a saved world.
+
 ## Background
 
 This library was developed for the **TRIPS (Terran Republic Interstellar Plotting System)** application, a 3D interstellar visualization and exploration tool. The original FastNoiseLite provided an excellent foundation, but TRIPS required additional capabilities for:
@@ -320,17 +331,22 @@ Measured on December 2, 2026 using an Apple M4 Max with 128 GiB of memory, macOS
 
 | Feature | Description | Use Case |
 |---------|-------------|----------|
-| **4D Simplex Noise** | Full 4D noise with fractal support | Animated volumetrics, looping effects |
+| **4D Noise** | Real 4D for every noise type and fractal, plus 4D domain warp | Animated volumetrics, looping effects |
+| **1D Noise** | Profiles along the x-axis of the 2D field | Skylines, timelines, signal variation |
 | **Double Precision** | Coordinates at astronomical scales | Interstellar distances (10^15 units) |
 | **Chunked Noise** | Infinite worlds without precision loss | Seamless galaxy-scale exploration |
 | **LOD Noise** | Distance-based octave reduction | Performance optimization for distant objects |
 | **Tiled Noise** | Seamlessly tileable textures | Planetary surface textures |
 | **Curl Noise** | Divergence-free flow fields | Nebula particle systems, atmospheres |
-| **Noise Derivatives** | Analytical gradients and normal maps | Terrain lighting, bump mapping |
+| **Noise Derivatives** | Analytic gradients for every noise type and fractal, normal maps | Terrain lighting, bump mapping, erosion |
 | **Billow/HybridMulti** | Additional fractal types | Clouds, eroded terrain |
 | **Noise Transforms** | Post-processing pipeline | Ridge enhancement, terracing, quantization |
 | **Wavelet Noise** | Band-limited, mipmap-safe noise | Texture synthesis without aliasing |
-| **Node Graph System** | Composable DAG-based noise generation | Complex multi-layer terrain, procedural textures |
+| **Node Graph System** | Composable DAG-based noise generation, with a graph form of every facade feature | Complex multi-layer terrain, procedural textures |
+| **Bulk Fills and SIMD** | Zero-allocation grid and line fills, parallel and optionally SIMD | Chunk, heightmap and texture generation |
+| **Settings and JSON** | `NoiseSettings` record and JSON for settings and graphs | Presets, saved world configurations |
+| **Versioned Determinism** | Bit-identical output on every JDK 25+ platform, `ALGORITHM_VERSION`, 64-bit seeds | Seed-based saved worlds |
+| **GPU Shaders** | Slang port of the facade, shipped as source | GPU terrain and texture generation |
 
 ## Quick Start
 
@@ -416,6 +432,8 @@ mvn -pl noisegen-lib package
 
 ### Compatibility and seeded worlds
 
+Seeded output is versioned. In 1.3.0, `NoiseVersion.ALGORITHM_VERSION` is **2**: store it with your world seed and compare it when loading, and use `NoiseSeeds` to derive the library's int seeds from a 64-bit world seed. The same settings, seed, coordinates and version give bit-identical output on every JDK 25+ platform. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the policy, what to persist and the version history. Version 2 changes the 4D output of Perlin, Value, ValueCubic and Cellular, which now use their own 4D algorithms instead of 4D simplex, and makes analytic 2D OpenSimplex2 derivative values equal `GetNoise` exactly.
+
 The 1.3 development version changes terrain produced by chunked, tiled, wavelet, sparse convolution, LOD, and graph warp samplers. Keep the generator version with persisted seeds. The core ports preserve upstream's API conventions and approximate its float results. World coordinates and octave scales use double precision, so bitwise equivalence to upstream is not guaranteed.
 
 Cellular noise, 3D OpenSimplex2 and simplex domain warp can produce different seeded samples where earlier versions rounded a lattice coordinate to the wrong cell, including odd integers above 2⁵².
@@ -439,14 +457,18 @@ Version 1.2.1 changes some seeded outputs. The 4D simplex hash uses all 32 seed 
 1. [Noise Types](#noise-types)
 2. [Fractal Noise](#fractal-noise)
 3. [Domain Warp](#domain-warp)
-4. [4D Noise](#4d-noise)
-5. [Noise Transforms](#noise-transforms)
-6. [Spatial Utilities](#spatial-utilities)
-7. [Advanced Algorithms](#advanced-algorithms)
-8. [Noise Derivatives](#noise-derivatives)
-9. [Node Graph System](#node-graph-system)
-10. [Configuration Reference](#configuration-reference)
-11. [Package Structure](#package-structure)
+4. [1D Noise](#1d-noise)
+5. [4D Noise](#4d-noise)
+6. [Bulk Fills and SIMD](#bulk-fills-and-simd)
+7. [Noise Transforms](#noise-transforms)
+8. [Spatial Utilities](#spatial-utilities)
+9. [Advanced Algorithms](#advanced-algorithms)
+10. [Noise Derivatives](#noise-derivatives)
+11. [Node Graph System](#node-graph-system)
+12. [Configuration Reference](#configuration-reference)
+13. [Package Structure](#package-structure)
+
+For every class and method, see the [Complete API Reference](docs/COMPLETE_API_REFERENCE.md).
 
 ---
 
@@ -474,6 +496,9 @@ Version 1.2.1 changes some seeded outputs. The 4D simplex hash uses all 32 seed 
 | **Complex layered terrain** | Node Graph System | `graph.fbm().add(graph.ridged())` |
 | **Composable noise pipelines** | NoiseGraph + fluent API | `node.scale().clamp().warp()` |
 | **Bulk heightmap generation** | BulkEvaluator | `bulk.fill2D(node, 512, 512, ...)` |
+| **Fast float[] tiles (SIMD)** | FastNoiseLite bulk fills | `noise.fillGrid2D(tile, 0, 256, 256, ...)` |
+| **Save / load a configuration** | NoiseSettings + NoiseJson | `NoiseJson.toJson(settings)` |
+| **64-bit world seeds** | NoiseSeeds | `NoiseSeeds.derive(worldSeed, layer)` |
 
 ---
 
@@ -593,11 +618,27 @@ noise.DomainWarp(coord);
 float value = noise.GetNoise(coord.x, coord.y);
 ```
 
+For large coordinates, warp a `Vector2d`/`Vector3d`/`Vector4d` instead (see [Compatibility and seeded worlds](#compatibility-and-seeded-worlds)).
+
+---
+
+## 1D Noise
+
+*(Extension)* - 1D noise samples the configured 2D field along the x-axis, with every noise type, fractal type and setting.
+
+```java
+float h = noise.GetNoise(x);                  // same as noise.GetNoise(x, 0)
+
+// A 1024-sample profile in one call
+float[] skyline = new float[1024];
+noise.fillLine2D(skyline, 0, 1024, 0.0, 0.0, 1.0, 0.0);
+```
+
 ---
 
 ## 4D Noise
 
-*(Extension)* - 4D noise adds a fourth dimension, typically used for time-based animations.
+*(Extension)* - 4D noise adds a fourth dimension, typically used for time-based animations. Every noise type has a real 4D implementation (OpenSimplex2 and OpenSimplex2S use 4D simplex; Perlin, Value, ValueCubic and Cellular use their own 4D algorithms), and every fractal type works in 4D. Before 1.3, every type fell back to 4D simplex.
 
 ```java
 // Animated 3D noise
@@ -608,7 +649,37 @@ float angle = progress * 2.0f * (float) Math.PI;
 float w = (float) Math.sin(angle) * loopRadius;
 float extraDim = (float) Math.cos(angle) * loopRadius;
 float looping = noise.GetNoise(x, y, z + extraDim, w);
+
+// Animated cells: 4D cellular noise
+noise.SetNoiseType(FastNoiseLite.NoiseType.Cellular);
+float cells = noise.GetNoise(x, y, z, time);
+
+// 4D domain warp
+Vector4 p = new Vector4(x, y, z, time);
+noise.DomainWarp(p);
+float warped = noise.GetNoise(p.x, p.y, p.z, p.w);
 ```
+
+See [4D Noise](docs/COMPLETE_API_REFERENCE.md#4d-noise) in the reference for each type's algorithm and range.
+
+---
+
+## Bulk Fills and SIMD
+
+*(Extension)* - Fill a whole grid into your own `float[]` without allocating. Every value is bit-identical to the matching `getNoiseWithSeed` call.
+
+```java
+float[] tile = new float[256 * 256];                                   // tile[j * 256 + i]
+noise.fillGrid2D(tile, 0, 256, 256, originX, originY, 1.0, 1.0);
+
+// Parallel: same bits as the sequential fill, on any executor
+noise.fillGrid2D(noise.GetSeed(), tile, 0, 256, 256, originX, originY, 1.0, 1.0, ForkJoinPool.commonPool());
+
+float[] volume = new float[64 * 64 * 64];
+noise.fillGrid3D(volume, 0, 64, 64, 64, x0, y0, z0, 1.0, 1.0, 1.0);
+```
+
+Run with `--add-modules jdk.incubator.vector` to fill Value, Perlin and OpenSimplex2 grids with SIMD kernels (up to 2.9x faster on one core); `FastNoiseLite.isSimdActive()` reports whether they are in use. Without the flag, the scalar path gives the same output. For graphs, `FieldSampler` fills from `NoiseFields.of2D(node, seed)`. See [Bulk Fills and Fields](docs/COMPLETE_API_REFERENCE.md#bulk-fills-and-fields).
 
 ---
 
@@ -743,19 +814,20 @@ float value = sparse.getNoise(x, y);
 
 ## Noise Derivatives
 
-Plain 2D OpenSimplex2 supports analytical world-space gradients. Other configurations and 3D sampling use central differences of the configured field.
+*(Extension)* - Every noise type has analytic world-space gradients in 2D and 3D, alone or with any fractal, through the frequency and every 3D rotation. The value returned with a gradient equals `GetNoise` bit for bit. `setUseAnalytical(false)` switches to central differences.
 
 ```java
 import com.cognitivedynamics.noisegen.FastNoiseLite;
 import com.cognitivedynamics.noisegen.derivatives.NoiseDerivatives;
 
 FastNoiseLite noise = new FastNoiseLite(1337);
+noise.SetFractalType(FastNoiseLite.FractalType.FBm);
 NoiseDerivatives deriv = new NoiseDerivatives(noise);
 float x = 10f, y = 20f, heightScale = 8f;
 
 // Get noise value and gradient together
 NoiseDerivatives.NoiseWithGradient2D result = deriv.getNoiseWithGradient2D(x, y);
-float value = result.value;
+float value = result.value;          // == noise.GetNoise(x, y)
 float dx = result.dx;
 float dy = result.dy;
 
@@ -764,7 +836,13 @@ float[] normal = deriv.computeNormal2D(x, y, heightScale);
 
 // Sample a 256 × 256 texture from (0, 0) with one world unit between pixels.
 byte[] normalMap = deriv.generateNormalMapRGB(0f, 0f, 256, 256, 1f, heightScale);
+
+// Allocation-free variants write into your array
+float[] out = new float[4];
+deriv.getNoiseWithGradient3D(x, y, 5.0, out, 0);   // value, d/dx, d/dy, d/dz
 ```
+
+A `NoiseDerivatives` made with the constructor follows the facade's current settings and is allocation-free while they stay the same; `NoiseDerivatives.snapshot(noise)` freezes them. `SimplexDerivatives` is deprecated. See [Noise Derivatives](docs/COMPLETE_API_REFERENCE.md#noise-derivatives) for accuracy, speed and behaviour at creases.
 
 ---
 
@@ -913,6 +991,20 @@ NoiseNode terrain = graph.fbm(graph.simplex().frequency(0.01), 4)
     .clamp(-1, 1);
 ```
 
+#### Facade Features and JSON *(1.3)*
+
+```java
+// FastNoiseLite's own domain warp and ping-pong fractal as graph nodes
+NoiseNode marble = graph.pingPong(graph.simplex().frequency(0.01), 4)
+    .gradientWarp(DomainWarpType.OpenSimplex2, 30f, 0.005f);
+
+// Save and restore the whole graph
+String json = NoiseJson.toJson(marble);
+NoiseNode restored = NoiseJson.parseNode(json);   // evaluates bit-identically
+```
+
+`DomainWarpType` here is `NoiseTypes.DomainWarpType`, and `NoiseJson` is in `com.cognitivedynamics.noisegen.io`. See [Facade Parity Nodes](docs/NODE_GRAPH_API.md#facade-parity-nodes) and [Saving and Loading Graphs](docs/NODE_GRAPH_API.md#saving-and-loading-graphs-json).
+
 ### BulkEvaluator
 
 Efficiently fill arrays with noise values:
@@ -1002,7 +1094,11 @@ fastnoiselitenouveau/
 │       ├── FastNoiseLite.java       # Main facade (use this!)
 │       ├── NoiseConfig.java         # Configuration holder
 │       ├── NoiseTypes.java          # Enum definitions
-│       ├── Vector2.java, Vector3.java
+│       ├── NoiseSettings.java       # [EXT] Immutable record of every facade setting
+│       ├── NoiseSeeds.java          # [EXT] 64-bit seed mixing
+│       ├── NoiseVersion.java        # [EXT] ALGORITHM_VERSION
+│       ├── Vector2.java, Vector3.java, Vector4.java
+│       ├── Vector2d.java, Vector3d.java, Vector4d.java  # [EXT] Double-precision warp vectors
 │       ├── generators/
 │       │   ├── NoiseGenerator.java      # Interface
 │       │   ├── SimplexNoiseGen.java     # OpenSimplex2/2S
@@ -1023,16 +1119,21 @@ fastnoiselitenouveau/
 │       │   ├── DoublePrecisionNoise.java, SparseConvolutionNoise.java
 │       │   ├── HierarchicalNoise.java, TurbulenceNoise.java
 │       ├── derivatives/                  # [EXT]
-│       │   ├── NoiseDerivatives.java, SimplexDerivatives.java
+│       │   ├── NoiseDerivatives.java    # Analytic gradients for every noise type
+│       │   ├── SimplexDerivatives.java  # Deprecated
+│       ├── field/                        # [EXT] NoiseField2D/3D/4D, NoiseFields, FieldSampler
+│       ├── io/                           # [EXT] NoiseJson (settings and graph JSON)
+│       ├── shaders/                      # [EXT] NoiseShaders + fastnoiselite.slang resource
+│       ├── simd/                         # [EXT] Optional SIMD kernels (internal)
 │       ├── graph/                         # [EXT] Node Graph System
 │       │   ├── NoiseNode.java            # Core interface
 │       │   ├── NoiseGraph.java           # Factory/builder
 │       │   ├── nodes/
-│       │   │   ├── source/               # SimplexSourceNode, PerlinSourceNode, etc.
+│       │   │   ├── source/               # SimplexSourceNode, SettingsSourceNode, WaveletSourceNode, etc.
 │       │   │   ├── combiner/             # AddNode, MultiplyNode, BlendNode, etc.
 │       │   │   ├── modifier/             # ClampNode, DomainScaleNode, TransformNode, etc.
-│       │   │   ├── fractal/              # FBmNode, RidgedNode, BillowNode, etc.
-│       │   │   └── warp/                 # DomainWarpNode
+│       │   │   ├── fractal/              # FBmNode, RidgedNode, PingPongNode, etc.
+│       │   │   └── warp/                 # DomainWarpNode, GradientWarpNode
 │       │   └── util/
 │       │       └── BulkEvaluator.java    # Bulk array filling
 │       └── warp/

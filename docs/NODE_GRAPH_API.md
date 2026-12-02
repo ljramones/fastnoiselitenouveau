@@ -16,7 +16,18 @@ import com.cognitivedynamics.noisegen.NoiseTypes.CellularReturnType;
 
 // For transforms (optional)
 import com.cognitivedynamics.noisegen.transforms.*;
+
+// For simplex rotation and gradient warp (optional) [EXT]
+import com.cognitivedynamics.noisegen.NoiseTypes.DomainWarpType;
+import com.cognitivedynamics.noisegen.NoiseTypes.RotationType3D;
+import com.cognitivedynamics.noisegen.graph.nodes.warp.GradientWarpNode;
+
+// For facade settings and JSON (optional) [EXT]
+import com.cognitivedynamics.noisegen.NoiseSettings;
+import com.cognitivedynamics.noisegen.io.NoiseJson;
 ```
+
+The graph uses the enums nested in `NoiseTypes`, not the ones nested in `FastNoiseLite`.
 
 ## Core Concepts
 
@@ -39,7 +50,7 @@ Create graphs with `NoiseGraph.create(seed)`:
 
 ```java
 NoiseGraph graph = NoiseGraph.create(1337);  // With seed
-NoiseGraph graph = NoiseGraph.create();       // Default seed 1337
+NoiseGraph defaults = NoiseGraph.create();    // Default seed 1337
 int seed = graph.getSeed();                   // Get stored seed
 ```
 
@@ -62,6 +73,14 @@ Source nodes generate base noise values. All support `.frequency(double)` to sca
 | `graph.cellular(distFunc, returnType, jitter)` | Cellular with custom settings | varies |
 | `graph.simplex4D()` | 4D Simplex (supports W dimension) | [-1, 1] |
 | `graph.constant(value)` | Constant value | value |
+| `graph.simplex(rotation)` | [EXT] OpenSimplex2 with a 3D domain rotation (`RotationType3D`) | [-1, 1] |
+| `graph.wavelet(tileSeed)` | [EXT] Band-limited wavelet noise, tile size 128 | see `WaveletNoiseGen` |
+| `graph.wavelet(tileSeed, tileSize)` | [EXT] Wavelet noise with a tile size (a power of two from 2 to 2048; at most 256 for 3D) | see `WaveletNoiseGen` |
+| `graph.sparseConvolution()` | [EXT] Sparse convolution noise, density 0.2, kernel radius 2.5 | see `SparseConvolutionNoise` |
+| `graph.sparseConvolution(density, kernelRadius)` | [EXT] Sparse convolution noise (density 0 to 64) | see `SparseConvolutionNoise` |
+| `graph.fastNoiseLite(settings)` | [EXT] A complete `FastNoiseLite` configuration (`NoiseSettings`) | as the facade |
+
+**4D support.** `simplex4D()`, `perlin()`, `value()`, `valueCubic()`, `cellular()` and `fastNoiseLite(settings)` evaluate in 4D, as do fractals, combiners and modifiers over them. `simplex()`, `simplexSmooth()`, `wavelet(...)`, `sparseConvolution(...)` and gradient warps do not; check `supports4D()`.
 
 ### Frequency
 
@@ -114,6 +133,7 @@ Fractal nodes combine multiple octaves of a source noise for natural-looking pat
 | `graph.ridged(source, octaves)` | Ridged multifractal | Mountains, ridges, veins |
 | `graph.billow(source, octaves)` | Absolute value (soft) | Puffy clouds, soft hills |
 | `graph.hybridMulti(source, octaves)` | Erosion-like detail | Realistic terrain |
+| `graph.pingPong(source, octaves)` | [EXT] Folded, banded octaves | Marble, terraces, contour bands |
 
 ### Parameters
 
@@ -127,6 +147,23 @@ graph.fbm(source, octaves, lacunarity, gain)
 // - lacunarity: Frequency multiplier per octave (typically 2.0)
 // - gain: Amplitude multiplier per octave (typically 0.5)
 ```
+
+`ridged`, `billow` and `hybridMulti` take the same four arguments.
+
+#### Weighted Strength and Ping-Pong [EXT]
+
+```java
+// FBm with the facade's weighted strength (0 = none, the default)
+FBmNode weighted = graph.fbm(source, 5, 2.0, 0.5, 0.4);
+FBmNode same = graph.fbm(source, 5, 2.0, 0.5).withWeightedStrength(0.4);
+
+// Ping-pong: lacunarity, gain, ping-pong strength, weighted strength
+PingPongNode marble = graph.pingPong(source, 4, 2.0, 0.5, 2.5, 0.3);
+PingPongNode bands = source.pingPong(4);           // lacunarity 2, gain 0.5, strength 2, no weighting
+PingPongNode sharper = bands.withPingPongStrength(3.0).withWeightedStrength(0.5);
+```
+
+Each octave of ping-pong maps the source value `n` to `pingPong((n + 1) * strength)`, a triangle wave that folds the signal between 0 and 1, so higher strengths give more bands. `PingPongNode.DEFAULT_PING_PONG_STRENGTH` is 2.
 
 ### Examples
 
@@ -244,6 +281,30 @@ NoiseNode warped = terrain.warp(warpSource, amplitude);
 graph.warp(sourceNode, warpSourceNode, amplitude)
 ```
 
+### Gradient Warp [EXT]
+
+`gradientWarp` reproduces `FastNoiseLite.DomainWarp` in front of any node: the same warp types, amplitude, frequency, fractal modes and 3D rotation.
+
+```java
+NoiseNode marble = graph.pingPong(graph.simplex().frequency(0.01), 4);
+
+// Single-octave warp: type, amplitude, frequency
+GradientWarpNode warped = marble.gradientWarp(DomainWarpType.OpenSimplex2, 30f, 0.005f);
+
+// Progressive fractal warp with 3 octaves, lacunarity 2, gain 0.5, and an XY-improved 3D rotation
+GradientWarpNode fractalWarp = warped
+        .withFractal(GradientWarpNode.Mode.Progressive, 3, 2f, 0.5f)
+        .withRotation(RotationType3D.ImproveXYPlanes);
+
+// Factory form with every setting
+GradientWarpNode full = graph.gradientWarp(marble, DomainWarpType.BasicGrid, 30f, 0.005f,
+        GradientWarpNode.Mode.Independent, 3, 2f, 0.5f, RotationType3D.None);
+```
+
+`GradientWarpNode.Mode` is `Single`, `Progressive` or `Independent`, matching the facade's single warp, `DomainWarpProgressive` and `DomainWarpIndependent`. Like the facade, every mode scales the amplitude by the fractal bounding: with the defaults (3 octaves, gain 0.5), a `Single` warp moves a point by at most `amplitude / 1.75`. The rotation only affects 3D. Gradient warps do not support 4D.
+
+The older `warp(warpSource, amplitude)` displaces each axis by a separately seeded sample of another node; it is unrelated to the facade's warp.
+
 ---
 
 ## NoiseNode Interface
@@ -284,6 +345,13 @@ NoiseNode invert()
 NoiseNode transform(NoiseTransform t)
 ```
 
+New in 1.3 [EXT]:
+
+```java
+PingPongNode pingPong(int octaves)
+GradientWarpNode gradientWarp(DomainWarpType warpType, float amplitude, float frequency)
+```
+
 ---
 
 ## BulkEvaluator
@@ -321,6 +389,122 @@ double[][][] volume = bulk.fill3D(node, width, height, depth, startX, startY, st
 
 // Fill flat array (z * height * width + y * width + x)
 double[] flat = bulk.fill3DFlat(node, width, height, depth, startX, startY, startZ, step);
+```
+
+### Allocation-Free Fills [EXT]
+
+To fill an existing `float[]`, wrap the node as a field with a fixed seed and use `FieldSampler`, which can also fill in parallel with output identical to the sequential fill:
+
+```java
+NoiseField2D field = NoiseFields.of2D(terrain, 1337);   // (float) terrain.evaluate2D(1337, x, y)
+float[] tile = new float[256 * 256];
+FieldSampler.fillGrid2D(field, tile, 0, 256, 256, 0.0, 0.0, 1.0, 1.0);
+FieldSampler.fillGrid2D(field, tile, 0, 256, 256, 0.0, 0.0, 1.0, 1.0, ForkJoinPool.commonPool());
+```
+
+`NoiseFields.of3D` and `of4D` (for nodes that support 4D) work the same way. Both classes are in `com.cognitivedynamics.noisegen.field`; see [Bulk Fills and Fields](COMPLETE_API_REFERENCE.md#bulk-fills-and-fields).
+
+---
+
+## Facade Parity Nodes
+
+**[Extension]** Each `FastNoiseLite` feature has a graph equivalent:
+
+| Facade setting | Graph form | Agreement with the facade |
+|---|---|---|
+| `NoiseType` OpenSimplex2/2S + `RotationType3D` | `g.simplex(RotationType3D.ImproveXYPlanes)`, `simplexNode.rotation(r)` | bit-identical |
+| `FractalType.FBm` + weighted strength | `g.fbm(src, octaves, lacunarity, gain, weightedStrength)`, `fbm.withWeightedStrength(w)` | within 1e-6 (measured ≤ 1.6e-7) |
+| `FractalType.PingPong` | `g.pingPong(src, octaves, lacunarity, gain, strength, weighted)`, `src.pingPong(octaves)` | within 1e-6 (measured ≤ 5.8e-7 at strength 2.5) |
+| `DomainWarp(...)`, single/progressive/independent | `g.gradientWarp(...)`, `src.gradientWarp(type, amp, freq).withFractal(...)` | bit-identical with `DomainWarp(Vector2d/Vector3d)` |
+| Any complete configuration | `g.fastNoiseLite(NoiseSettings)` (`SettingsSourceNode`) | bit-identical with `getNoiseWithSeed`, 2D/3D/4D |
+| `WaveletNoiseGen` | `g.wavelet(tileSeed[, tileSize])` | bit-identical with `sample2D/3D` at `seed == tileSeed` inside the first tile |
+| `SparseConvolutionNoise` | `g.sparseConvolution([density, kernelRadius])` | bit-identical with `new SparseConvolutionNoise(seed, ...)` |
+
+**Why fractals agree within 1e-6 rather than bit for bit.** The graph's fractal nodes accumulate octaves in `double`, while the facade accumulates them in `float`. The facade also scales coordinates by `lacunarity^i` once per octave, where the graph multiplies repeatedly. The difference is float rounding of the octave sums. Ping-pong multiplies the rounding of `(n + 1) * strength` by the strength, so its bound is about `2.3e-7 × strength`. For bit-exact fractals, use `g.fastNoiseLite(settings)`.
+
+`FBmNode`'s weighted strength defaults to 0, and `SimplexSourceNode`'s rotation defaults to `None`, the standard OpenSimplex2 rotation, so existing graphs produce identical output.
+
+```java
+NoiseGraph g = NoiseGraph.create(1337);
+
+// Ping-pong terraces over smooth simplex, with an XY-improved 3D rotation.
+NoiseNode marble = g.pingPong(g.simplex(RotationType3D.ImproveXYPlanes).frequency(0.01),
+        4, 2.0, 0.5, 2.5, 0.3);
+
+// FastNoiseLite's progressive gradient warp in front of any node.
+NoiseNode warped = marble.gradientWarp(DomainWarpType.OpenSimplex2, 30f, 0.005f)
+        .withFractal(GradientWarpNode.Mode.Progressive, 3, 2f, 0.5f);
+
+// A complete facade configuration as one graph source.
+NoiseNode fnl = g.fastNoiseLite(NoiseSettings.from(existingFastNoiseLite));
+
+// Extension generators.
+NoiseNode bandLimited = g.wavelet(42).frequency(0.5);
+NoiseNode sparse = g.sparseConvolution(0.3f, 2.0f);
+```
+
+### Seeds and Allocation
+
+- `GradientWarpNode` uses the evaluation seed as the warp seed, so one graph seed drives the warp and its source, as with a single `FastNoiseLite`. It keeps private, never-mutated `FastNoiseLite` instances in a 16-slot per-seed cache and uses a per-thread scratch vector, so steady-state evaluation does not allocate. A cache miss allocates one facade.
+- `SparseConvolutionSourceNode` uses the evaluation seed as the generator seed, with the same 16-slot cache.
+- `WaveletSourceNode` builds one tile, from `tileSeed`. Other evaluation seeds sample a hash-chosen whole-cell translation of that tile, so seeds give decorrelated but not independent fields, and fractal nodes reuse the tile at no extra cost. Coordinates are wrapped in double precision before the float lookup. The 2D tile is built in the constructor; a 3D tile needs `4 × tileSize³` bytes and is built on first 3D use.
+- `SettingsSourceNode` ignores `settings.seed()` and uses the evaluation seed; to reproduce `fnl.GetNoise(x, y)`, evaluate with `fnl.GetSeed()`. Its warp settings have no effect: use a gradient warp for domain warp.
+
+---
+
+## Saving and Loading Graphs (JSON)
+
+**[Extension]** `com.cognitivedynamics.noisegen.io.NoiseJson` writes a node tree as a versioned JSON document and reads it back. It needs no external libraries.
+
+```java
+NoiseGraph g = NoiseGraph.create(1337);
+NoiseNode terrain = g.fbm(g.simplex().frequency(0.01), 5);
+
+String json = NoiseJson.toJson(terrain);
+NoiseNode restored = NoiseJson.parseNode(json);
+
+// The restored graph evaluates bit-identically.
+double a = terrain.evaluate2D(1337, 10.5, 20.25);
+double b = restored.evaluate2D(1337, 10.5, 20.25);   // a == b
+
+// Facade settings use the same format.
+String settingsJson = NoiseJson.toJson(NoiseSettings.from(new FastNoiseLite(42)));
+FastNoiseLite noise = NoiseJson.parseSettings(settingsJson).toNoise();
+```
+
+The graph above is written as:
+
+```json
+{
+  "format": 1,
+  "node": {
+    "type": "FBm",
+    "octaves": 5,
+    "lacunarity": 2.0,
+    "gain": 0.5,
+    "weightedStrength": 0.0,
+    "source": {
+      "type": "Simplex",
+      "smooth": false,
+      "rotation": "None",
+      "frequency": 0.01
+    }
+  }
+}
+```
+
+- **Types.** Documents are versioned with `"format": 1` (`NoiseJson.FORMAT_VERSION`). Each node and transform has a readable `"type"`, assigned in an explicit registry: `NoiseJson.nodeTypes()` lists all 29 node types and `NoiseJson.transformTypes()` all 9 transforms. Lookup is by exact class.
+- **Exactness.** Numbers are written in shortest round-trip form, and float fields are parsed directly as `float`, so a parsed graph evaluates bit-identically. Non-finite values are written as the strings `"NaN"`, `"Infinity"` and `"-Infinity"`; NaN payloads are not kept. Output is canonical: parse followed by serialize reproduces the text.
+- **Strictness.** Every field is required, and unknown fields are rejected. Errors are `JsonFormatException`, a subclass of `IllegalArgumentException`, and carry `getPath()` (for example `$.node.source.transform.transforms[1]`) and/or `getOffset()`. Constructor validation failures are reported at the node's path.
+- **Unsupported content.** Custom `NoiseNode` implementations, subclasses of built-in nodes or transforms, and lambda transforms have no portable form; writing them throws `UnsupportedOperationException`.
+- **Shared subgraphs.** A node used in several places is written once per use and read back as separate, equivalent nodes.
+
+```java
+try {
+    NoiseNode loaded = NoiseJson.parseNode(json);
+} catch (JsonFormatException e) {
+    System.err.println("Bad graph at " + e.getPath() + ": " + e.getMessage());
+}
 ```
 
 ---
@@ -424,6 +608,10 @@ NoiseNode animated = g.fbm(g.simplex4D().frequency(0.05), 4);
 for (double time = 0; time < 10; time += 0.1) {
     double value = animated.evaluate4D(seed, x, y, z, time);
 }
+
+// [EXT] Perlin, value and cellular sources also evaluate in 4D
+NoiseNode animatedCells = g.cellular().frequency(0.05);
+double cells = animatedCells.evaluate4D(seed, x, y, z, 0.5);
 ```
 
 ### Heightmap Generation
@@ -438,7 +626,7 @@ NoiseNode terrain = g.fbm(g.simplex().frequency(0.01), 5);
 double[][] heightmap = bulk.fill2D(terrain, 512, 512, 0, 0, 1.0);
 
 // Or with explicit coordinate range
-double[][] heightmap = bulk.fill2DRange(terrain, 512, 512,
+double[][] ranged = bulk.fill2DRange(terrain, 512, 512,
     -100, -100,  // min coordinates
     100, 100     // max coordinates
 );
@@ -470,5 +658,7 @@ double[][] heightmap = bulk.fill2DRange(terrain, 512, 512,
 - `BulkEvaluator` instances are thread-safe
 - Same graph can be evaluated from multiple threads simultaneously
 - No synchronization needed for read-only operations
+- Nodes with internal caches (`GradientWarpNode`, `SparseConvolutionSourceNode`, `SettingsSourceNode`) hold private, never-mutated generators, so they are safe to share too
+- `NoiseJson` is stateless and thread-safe
 
 Branches use the evaluation seed by default. Use `graph.simplex().withSeedOffset(100)` for a repeatable independently seeded branch. Warp displacement uses a different seed on each axis.
