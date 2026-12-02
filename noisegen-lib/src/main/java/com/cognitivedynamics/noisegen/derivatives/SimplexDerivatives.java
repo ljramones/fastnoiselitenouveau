@@ -12,7 +12,15 @@ import static com.cognitivedynamics.noisegen.NoiseUtils.*;
  * uses central differences of the same field as FastNoiseLite.
  *
  * <p><b>Extension:</b> This class is not part of the original FastNoiseLite library.
+ *
+ * @deprecated Use {@link NoiseDerivatives}, which has analytic gradients for every noise type,
+ *     fractal and 3D rotation, and returns values equal to {@code GetNoise} bit for bit. This
+ *     class keeps its earlier outputs: its 2D value can differ from {@code GetNoise} in the
+ *     last few bits, and its 3D gradient uses central differences. For the equivalent of
+ *     {@code evaluate2D(seed, x, y)}, configure a {@link FastNoiseLite} with that seed and
+ *     frequency 1 and call {@link NoiseDerivatives#getNoiseWithGradient2D(double, double, float[], int)}.
  */
+@Deprecated(since = "1.3.0")
 public class SimplexDerivatives {
 
     private final FastNoiseLite field;
