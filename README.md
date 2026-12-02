@@ -358,7 +358,7 @@ With JDK 25 selected, run `mvn -pl noisegen-lib -am install` from the repository
 <dependency>
     <groupId>com.cognitivedynamics</groupId>
     <artifactId>fastnoiselitenouveau</artifactId>
-    <version>1.3.0-SNAPSHOT</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 
