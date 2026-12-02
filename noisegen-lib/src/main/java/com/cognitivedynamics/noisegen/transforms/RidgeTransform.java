@@ -64,7 +64,7 @@ public class RidgeTransform implements NoiseTransform {
 
         // Apply power curve if specified
         if (exponent != 1.0f) {
-            ridge = (float) Math.pow(ridge, exponent);
+            ridge = (float) StrictMath.pow(ridge, exponent);
         }
 
         // Invert if requested (ridges become valleys)

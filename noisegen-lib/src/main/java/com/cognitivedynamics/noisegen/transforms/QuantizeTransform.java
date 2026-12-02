@@ -214,7 +214,7 @@ public class QuantizeTransform implements NoiseTransform {
         float[] steps = new float[levels];
         for (int i = 0; i < levels; i++) {
             float t = (float) i / (levels - 1);
-            float curved = (float) Math.pow(t, exponent);
+            float curved = (float) StrictMath.pow(t, exponent);
             steps[i] = -1f + curved * 2f;
         }
         return new QuantizeTransform(steps, false, 0f);

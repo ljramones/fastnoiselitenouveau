@@ -135,10 +135,10 @@ public class TiledNoise {
         double ax = angle(x, tileWidth);
         double ay = angle(y, tileHeight);
         double az = angle(z, tileDepth);
-        double rx = radiusX + radiusZ * (1 + Math.cos(az));
-        double ry = radiusY + radiusZ * (1 + Math.sin(az));
-        return noise.getNoiseWithSeed(noise.GetSeed(), rx * Math.cos(ax), rx * Math.sin(ax),
-                ry * Math.cos(ay), ry * Math.sin(ay));
+        double rx = radiusX + radiusZ * (1 + StrictMath.cos(az));
+        double ry = radiusY + radiusZ * (1 + StrictMath.sin(az));
+        return noise.getNoiseWithSeed(noise.GetSeed(), rx * StrictMath.cos(ax), rx * StrictMath.sin(ax),
+                ry * StrictMath.cos(ay), ry * StrictMath.sin(ay));
     }
 
     /**
@@ -169,10 +169,10 @@ public class TiledNoise {
         double angleY = angle(y, tileHeight);
 
         // Translate the XY torus through the last two dimensions.
-        double nx = radiusX * Math.cos(angleX);
-        double ny = radiusX * Math.sin(angleX);
-        double nz = radiusY * Math.cos(angleY) + z;
-        double nw = radiusY * Math.sin(angleY) + w;
+        double nx = radiusX * StrictMath.cos(angleX);
+        double ny = radiusX * StrictMath.sin(angleX);
+        double nz = radiusY * StrictMath.cos(angleY) + z;
+        double nw = radiusY * StrictMath.sin(angleY) + w;
 
         return noise.getNoiseWithSeed(noise.GetSeed(), nx, ny, nz, nw);
     }

@@ -336,7 +336,7 @@ public class HierarchicalNoise {
         }
 
         // log2(1/scale) gives how many levels to skip from max
-        float log2InvScale = (float) (-Math.log(scale) / Math.log(lacunarity));
+        float log2InvScale = (float) (-StrictMath.log(scale) / StrictMath.log(lacunarity));
         int level = maxLevels - 1 - (int) log2InvScale;
 
         return clampLevel(level);
@@ -351,7 +351,7 @@ public class HierarchicalNoise {
     public float levelToScale(int level) {
         level = clampLevel(level);
         int levelsFromMax = maxLevels - 1 - level;
-        return (float) Math.pow(1.0 / lacunarity, levelsFromMax);
+        return (float) StrictMath.pow(1.0 / lacunarity, levelsFromMax);
     }
 
     /**

@@ -455,7 +455,7 @@ public class NoiseDerivatives {
          * Get gradient direction in radians.
          */
         public float gradientDirection() {
-            return (float) Math.atan2(dy, dx);
+            return (float) StrictMath.atan2(dy, dx);
         }
     }
 

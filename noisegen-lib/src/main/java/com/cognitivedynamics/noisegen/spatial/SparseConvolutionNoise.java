@@ -268,7 +268,7 @@ public class SparseConvolutionNoise {
     private int poissonCount(int hash, float mean) {
         double u = ((hash & 0x7fffffff) + 0.5) * 0x1p-31;
         int count = 0;
-        double p = Math.exp(-mean);
+        double p = StrictMath.exp(-mean);
         double cdf = p;
         while (u > cdf) {
             count++;

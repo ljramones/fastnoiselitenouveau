@@ -1,0 +1,4 @@
+# ALGORITHM_VERSION -> SHA-256 of every golden row (GoldenFixtures.digest).
+# One line per released output version; never rewrite an existing line.
+# version,sha256
+1,cb9dee9606cccb4d727f70edfc43c095bfc31ba2ba1bb03452dee2fd8a419f73

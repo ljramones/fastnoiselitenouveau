@@ -238,7 +238,7 @@ public class LODNoise {
     private float scaleDetail(float scale) {
         if (Float.isNaN(scale)) throw new IllegalArgumentException("LOD scale must be a number");
         if (scale <= 0) return minOctaves;
-        return Math.clamp(maxOctaves + (float) (Math.log(scale) / Math.log(2)), minOctaves, maxOctaves);
+        return Math.clamp(maxOctaves + (float) (StrictMath.log(scale) / StrictMath.log(2)), minOctaves, maxOctaves);
     }
 
     /**

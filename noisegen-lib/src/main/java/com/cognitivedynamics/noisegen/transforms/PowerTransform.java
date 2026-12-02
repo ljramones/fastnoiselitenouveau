@@ -61,7 +61,7 @@ public class PowerTransform implements NoiseTransform {
         float normalized = (value + 1f) * 0.5f;
 
         // Apply power (preserve sign for negative normalized values near 0)
-        float powered = (float) Math.copySign(Math.pow(Math.abs(normalized), exponent), normalized);
+        float powered = (float) Math.copySign(StrictMath.pow(Math.abs(normalized), exponent), normalized);
 
         if (keepSignedRange) {
             // Remap back to [-1, 1]
