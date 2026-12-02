@@ -35,7 +35,7 @@ public final class NoiseVersion {
      * constant, so javac cannot copy it into client class files: code compiled against one
      * release always reads the version of the library actually on its runtime path.
      */
-    public static final int ALGORITHM_VERSION = runtimeValue(1);
+    public static final int ALGORITHM_VERSION = runtimeValue(2);
 
     private NoiseVersion() {
     }

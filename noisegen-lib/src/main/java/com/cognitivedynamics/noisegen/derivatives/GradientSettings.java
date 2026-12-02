@@ -10,9 +10,9 @@ import com.cognitivedynamics.noisegen.FastNoiseLite.RotationType3D;
 /**
  * Immutable copy of the {@link FastNoiseLite} settings that the analytic gradient path needs.
  *
- * <p>Reading the settings allocates, because the facade's enum getters copy their
- * {@code values()} arrays. A {@link NoiseDerivatives} snapshot reads them once, and a live
- * instance reads them on every call.
+ * <p>A {@link NoiseDerivatives} snapshot reads the settings once. A live instance keeps its last
+ * copy and reuses it while {@link #matches(FastNoiseLite)} holds, so it allocates only after the
+ * facade is reconfigured.
  */
 final class GradientSettings {
 
@@ -39,6 +39,10 @@ final class GradientSettings {
     /** Equals the facade's cached fractal bounding for the configured octaves and gain. */
     final float bounding;
     final CellularDistanceFunction cellularDistance;
+    // Raw facade values, kept so matches() compares exactly what the constructor read.
+    private final RotationType3D rotation;
+    private final CellularDistanceFunction rawCellularDistance;
+    private final CellularReturnType rawCellularReturn;
     final CellularReturnType cellularReturn;
     final float cellularJitter;
 
@@ -55,7 +59,7 @@ final class GradientSettings {
             case OpenSimplex2, OpenSimplex2S, Cellular, Perlin, ValueCubic, Value -> true;
             default -> false;
         };
-        RotationType3D rotation = noise.GetRotationType3D();
+        rotation = noise.GetRotationType3D();
         if (rotation == RotationType3D.ImproveXYPlanes) {
             transform3D = TRANSFORM_XY;
         } else if (rotation == RotationType3D.ImproveXZPlanes) {
@@ -71,6 +75,8 @@ final class GradientSettings {
         weightedStrength = noise.GetFractalWeightedStrength();
         pingPongStrength = noise.GetFractalPingPongStrength();
         bounding = fractalBounding(gain, octaves);
+        rawCellularDistance = noise.GetCellularDistanceFunction();
+        rawCellularReturn = noise.GetCellularReturnType();
         if (noiseType == NoiseType.Cellular) {
             cellularDistance = noise.GetCellularDistanceFunction();
             cellularReturn = noise.GetCellularReturnType();
@@ -83,6 +89,23 @@ final class GradientSettings {
 
     static GradientSettings capture(FastNoiseLite noise) {
         return new GradientSettings(noise);
+    }
+
+    /** Whether {@code noise} still has exactly the settings this copy was read from. Does not allocate. */
+    boolean matches(FastNoiseLite noise) {
+        return seed == noise.GetSeed()
+                && Float.floatToRawIntBits(frequency) == Float.floatToRawIntBits(noise.GetFrequency())
+                && noiseType == noise.GetNoiseType()
+                && fractalType == noise.GetFractalType()
+                && rotation == noise.GetRotationType3D()
+                && octaves == noise.GetFractalOctaves()
+                && Float.floatToRawIntBits(lacunarity) == Float.floatToRawIntBits(noise.GetFractalLacunarity())
+                && Float.floatToRawIntBits(gain) == Float.floatToRawIntBits(noise.GetFractalGain())
+                && Float.floatToRawIntBits(weightedStrength) == Float.floatToRawIntBits(noise.GetFractalWeightedStrength())
+                && Float.floatToRawIntBits(pingPongStrength) == Float.floatToRawIntBits(noise.GetFractalPingPongStrength())
+                && rawCellularDistance == noise.GetCellularDistanceFunction()
+                && rawCellularReturn == noise.GetCellularReturnType()
+                && Float.floatToRawIntBits(cellularJitter) == Float.floatToRawIntBits(noise.GetCellularJitter());
     }
 
     /** Repeats {@code NoiseConfig}'s bounding calculation with the same float operations. */

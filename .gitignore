@@ -27,3 +27,6 @@ Thumbs.db
 *.jar
 *.class
 *.log
+
+# Claude Code agent worktrees
+.claude/worktrees/

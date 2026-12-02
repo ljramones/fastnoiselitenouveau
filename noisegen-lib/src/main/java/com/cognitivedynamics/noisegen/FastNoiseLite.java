@@ -178,17 +178,25 @@ public class FastNoiseLite {
     }
 
     // [EXT] Getters for every setting, so a configuration can be inspected, copied or saved.
+    // Enum values() copies its array on every call; cache them so the getters never allocate.
+    private static final NoiseType[] NOISE_TYPES = NoiseType.values();
+    private static final RotationType3D[] ROTATION_TYPES = RotationType3D.values();
+    private static final FractalType[] FRACTAL_TYPES = FractalType.values();
+    private static final CellularDistanceFunction[] DISTANCE_FUNCTIONS = CellularDistanceFunction.values();
+    private static final CellularReturnType[] RETURN_TYPES = CellularReturnType.values();
+    private static final DomainWarpType[] WARP_TYPES = DomainWarpType.values();
+
 
     public NoiseType GetNoiseType() {
-        return NoiseType.values()[config.getNoiseType().ordinal()];
+        return NOISE_TYPES[config.getNoiseType().ordinal()];
     }
 
     public RotationType3D GetRotationType3D() {
-        return RotationType3D.values()[config.getRotationType3D().ordinal()];
+        return ROTATION_TYPES[config.getRotationType3D().ordinal()];
     }
 
     public FractalType GetFractalType() {
-        return FractalType.values()[config.getFractalType().ordinal()];
+        return FRACTAL_TYPES[config.getFractalType().ordinal()];
     }
 
     public int GetFractalOctaves() {
@@ -212,11 +220,11 @@ public class FastNoiseLite {
     }
 
     public CellularDistanceFunction GetCellularDistanceFunction() {
-        return CellularDistanceFunction.values()[config.getCellularDistanceFunction().ordinal()];
+        return DISTANCE_FUNCTIONS[config.getCellularDistanceFunction().ordinal()];
     }
 
     public CellularReturnType GetCellularReturnType() {
-        return CellularReturnType.values()[config.getCellularReturnType().ordinal()];
+        return RETURN_TYPES[config.getCellularReturnType().ordinal()];
     }
 
     public float GetCellularJitter() {
@@ -224,7 +232,7 @@ public class FastNoiseLite {
     }
 
     public DomainWarpType GetDomainWarpType() {
-        return DomainWarpType.values()[config.getDomainWarpType().ordinal()];
+        return WARP_TYPES[config.getDomainWarpType().ordinal()];
     }
 
     public float GetDomainWarpAmp() {

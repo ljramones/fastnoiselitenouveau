@@ -13,6 +13,8 @@ import com.cognitivedynamics.noisegen.Vector2;
 import com.cognitivedynamics.noisegen.Vector2d;
 import com.cognitivedynamics.noisegen.Vector3;
 import com.cognitivedynamics.noisegen.Vector3d;
+import com.cognitivedynamics.noisegen.Vector4;
+import com.cognitivedynamics.noisegen.Vector4d;
 import com.cognitivedynamics.noisegen.derivatives.NoiseDerivatives;
 import com.cognitivedynamics.noisegen.generators.WaveletNoiseGen;
 import com.cognitivedynamics.noisegen.graph.NoiseGraph;
@@ -76,6 +78,7 @@ final class GoldenCases {
         CELLULAR("cellular.csv", GoldenCases::cellular),
         ROTATION("rotation.csv", GoldenCases::rotation),
         NOISE_4D("noise4d.csv", GoldenCases::noise4D),
+        NOISE_1D("noise1d.csv", GoldenCases::noise1D),
         WARP("warp.csv", GoldenCases::warp),
         SPATIAL("spatial.csv", GoldenCases::spatial),
         TRANSFORMS("transforms.csv", GoldenCases::transforms),
@@ -292,21 +295,44 @@ final class GoldenCases {
         }
     }
 
-    /** 4D through OpenSimplex2 only; other noise types' 4D output is not yet stable. */
+    /** Every noise type under every sampling fractal type, in 4D. */
     static void noise4D(Recorder r) {
         FractalType[] fractals = {FractalType.None, FractalType.FBm, FractalType.Ridged,
             FractalType.PingPong, FractalType.Billow, FractalType.HybridMulti};
-        for (FractalType fractal : fractals) {
-            for (int seed : SEEDS) {
-                FastNoiseLite noise = field(seed, NoiseType.OpenSimplex2, fractal);
-                for (int p = 0; p < POINTS.length; p++) {
-                    double[] q = POINTS[p];
-                    String base = id("OpenSimplex2", fractal, "s" + seed, "p" + p);
-                    r.f(base, noise.getNoiseWithSeed(seed, q[0], q[1], q[2], q[3]));
-                    r.f(base + "/oct5", noise.getNoiseWithOctaves(5, q[0], q[1], q[2], q[3]));
-                    r.f(base + "/freq", noise.getNoiseAtFrequency(7, 0.0417, q[0], q[1], q[2], q[3]));
+        for (NoiseType type : NoiseType.values()) {
+            for (FractalType fractal : fractals) {
+                for (int seed : SEEDS) {
+                    FastNoiseLite noise = field(seed, type, fractal);
+                    for (int p = 0; p < POINTS.length; p++) {
+                        double[] q = POINTS[p];
+                        String base = id(type, fractal, "s" + seed, "p" + p);
+                        r.f(base, noise.getNoiseWithSeed(seed, q[0], q[1], q[2], q[3]));
+                        r.f(base + "/oct5", noise.getNoiseWithOctaves(5, q[0], q[1], q[2], q[3]));
+                        r.f(base + "/freq", noise.getNoiseAtFrequency(7, 0.0417, q[0], q[1], q[2], q[3]));
+                    }
+                    r.f(id(type, fractal, "s" + seed, "float"), noise.GetNoise(fx(1), fy(1), fz(1), fw(1)));
                 }
-                r.f(id("OpenSimplex2", fractal, "s" + seed, "float"), noise.GetNoise(fx(1), fy(1), fz(1), fw(1)));
+            }
+        }
+    }
+
+    /** Every noise type under every sampling fractal type, in 1D. */
+    static void noise1D(Recorder r) {
+        FractalType[] fractals = {FractalType.None, FractalType.FBm, FractalType.Ridged,
+            FractalType.PingPong, FractalType.Billow, FractalType.HybridMulti};
+        for (NoiseType type : NoiseType.values()) {
+            for (FractalType fractal : fractals) {
+                for (int seed : SEEDS) {
+                    FastNoiseLite noise = field(seed, type, fractal);
+                    for (int p = 0; p < POINTS.length; p++) {
+                        double x = POINTS[p][0];
+                        String base = id(type, fractal, "s" + seed, "p" + p);
+                        r.f(base, noise.getNoiseWithSeed(seed, x));
+                        r.f(base + "/oct5", noise.getNoiseWithOctaves(5, x));
+                        r.f(base + "/freq", noise.getNoiseAtFrequency(7, 0.0417, x));
+                    }
+                    r.f(id(type, fractal, "s" + seed, "float"), noise.GetNoise(fx(1)));
+                }
             }
         }
     }
@@ -342,6 +368,18 @@ final class GoldenCases {
                             r.d(base + "/d3/x", d3.x);
                             r.d(base + "/d3/y", d3.y);
                             r.d(base + "/d3/z", d3.z);
+                            Vector4 v4 = new Vector4((float) q[0], (float) q[1], (float) q[2], (float) q[3]);
+                            noise.DomainWarp(v4);
+                            r.f(base + "/f4/x", v4.x);
+                            r.f(base + "/f4/y", v4.y);
+                            r.f(base + "/f4/z", v4.z);
+                            r.f(base + "/f4/w", v4.w);
+                            Vector4d d4 = new Vector4d(q[0], q[1], q[2], q[3]);
+                            noise.DomainWarp(d4);
+                            r.d(base + "/d4/x", d4.x);
+                            r.d(base + "/d4/y", d4.y);
+                            r.d(base + "/d4/z", d4.z);
+                            r.d(base + "/d4/w", d4.w);
                         }
                     }
                 }
@@ -732,6 +770,10 @@ final class GoldenCases {
             {NoiseType.OpenSimplex2S, FractalType.None},
             {NoiseType.Perlin, FractalType.FBm},
             {NoiseType.Cellular, FractalType.None},
+            {NoiseType.Value, FractalType.Ridged},
+            {NoiseType.ValueCubic, FractalType.Billow},
+            {NoiseType.OpenSimplex2S, FractalType.PingPong},
+            {NoiseType.Perlin, FractalType.HybridMulti},
         };
         for (Object[] config : configs) {
             NoiseType type = (NoiseType) config[0];
@@ -749,6 +791,13 @@ final class GoldenCases {
                         r.f(base + "/3D", nd.getNoiseWithGradient3D(x, y, z).value);
                         r.f(base + "/fbm2D", nd.getFBmWithGradient2D(x, y, 4, 2f, 0.5f).value);
                         r.f(base + "/fbm3D", nd.getFBmWithGradient3D(x, y, z, 3, 2.1f, 0.45f).value);
+                        var g2 = nd.getNoiseWithGradient2D(x, y);
+                        r.f(base + "/2D/dx", g2.dx);
+                        r.f(base + "/2D/dy", g2.dy);
+                        var g3 = nd.getNoiseWithGradient3D(x, y, z);
+                        r.f(base + "/3D/dx", g3.dx);
+                        r.f(base + "/3D/dy", g3.dy);
+                        r.f(base + "/3D/dz", g3.dz);
                     }
                 }
             }

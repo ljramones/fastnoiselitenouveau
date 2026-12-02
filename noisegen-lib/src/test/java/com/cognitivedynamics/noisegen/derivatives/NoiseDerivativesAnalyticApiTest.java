@@ -263,19 +263,20 @@ class NoiseDerivativesAnalyticApiTest {
     }
 
     @Test
-    @DisplayName("A live instance re-reads the settings, which allocates")
-    void liveInstanceAllocatesForSettings() throws ReflectiveOperationException {
+    @DisplayName("The allocation counter sees the allocating API (control for the test above)")
+    void allocationCounterSeesAllocatingApi() throws ReflectiveOperationException {
         Object[] bean = new Object[1];
         Method allocatedBytes = allocatedBytesCounter(bean);
         assumeTrue(allocatedBytes != null, "per-thread allocation counter not available");
         NoiseDerivatives live = new NoiseDerivatives(noise(NoiseType.Perlin, FractalType.None));
-        float[] out = new float[3];
-        for (int i = 0; i < 30_000; i++) live.getGradient2D(i, i, out, 0);
+        float sink = 0;
+        for (int i = 0; i < 30_000; i++) sink += live.getGradient2D(i, i)[0];
         long before = (Long) allocatedBytes.invoke(bean[0]);
-        for (int i = 0; i < 1_000; i++) live.getGradient2D(i, i, out, 0);
+        for (int i = 0; i < 1_000; i++) sink += live.getGradient2D(i, i)[0];
         long allocated = (Long) allocatedBytes.invoke(bean[0]) - before;
-        System.out.println("Live instance: " + allocated / 1_000 + " bytes per call for reading the settings");
-        assertTrue(allocated > 1_000, "the comparison above should be able to see allocation");
+        assertFalse(Float.isNaN(sink));
+        // getGradient2D(x, y) returns a new float[2] per call, at least 24 bytes each.
+        assertTrue(allocated > 10_000, "the comparison above should be able to see allocation: " + allocated);
     }
 
     private static FastNoiseLite cellular() {

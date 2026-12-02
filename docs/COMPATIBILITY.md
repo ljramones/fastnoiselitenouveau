@@ -85,18 +85,18 @@ Seeded output changes **only together with an increase of `NoiseVersion.ALGORITH
 
 ## How golden fixtures enforce this
 
-`GoldenOutputTest` pins more than 21,000 exact outputs, compared by raw bits:
+`GoldenOutputTest` pins more than 30,000 exact outputs, compared by raw bits:
 
 | Fixture (`noisegen-lib/src/test/resources/golden/`) | Covers |
 | --- | --- |
 | `noise.csv`, `noise-params.csv` | every noise type under every fractal type, 2D and 3D, default and non-default fractal parameters, per-call octaves and frequency |
 | `cellular.csv` | every cellular distance function and return type, two jitter values |
 | `rotation.csv` | every 3D rotation type for every noise type |
-| `noise4d.csv` | 4D through OpenSimplex2 under every fractal type |
-| `warp.csv` | every domain warp type and mode, 2D and 3D, float and double vectors |
+| `noise4d.csv`, `noise1d.csv` | every noise type under every sampling fractal type, in 4D and in 1D |
+| `warp.csv` | every domain warp type and mode, 2D, 3D and 4D, float and double vectors |
 | `spatial.csv` | every spatial utility class, including chunk seeds and LOD octave counts |
 | `transforms.csv` | every transform, including seeded dithering |
-| `wavelet.csv`, `graph.csv`, `derivatives.csv`, `seeds.csv` | wavelet noise, a representative set of graph nodes, derivative values, `NoiseSeeds` |
+| `wavelet.csv`, `graph.csv`, `derivatives.csv`, `seeds.csv` | wavelet noise, a representative set of graph nodes, derivative values and gradients (analytic and numerical), `NoiseSeeds` |
 
 Samples are taken at three seeds and at coordinates near zero, around 1e4 and around 1e9
 (and up to 1e15 for `DoublePrecisionNoise`), where precision bugs show up.
@@ -119,9 +119,12 @@ The generator refuses to overwrite outputs recorded for the current version, so 
 cannot be done without the first. Its `--force` flag exists only for iterating on a version that
 has not been released yet. Never replace the exact comparison with a tolerance.
 
-Not yet pinned during the current development cycle: 4D output for noise types other than
-OpenSimplex2, and derivative gradients (as opposed to derivative values). Both are covered by the
-policy once released and will be added to the fixtures then.
+## Version history
+
+| `ALGORITHM_VERSION` | Release | Output changes |
+| --- | --- | --- |
+| 1 | 1.3.0 development baseline | First pinned output. |
+| 2 | 1.3.0 | 4D sampling of Perlin, Value, ValueCubic and Cellular now uses each type's own 4D algorithm instead of 4D simplex, including fractal 4D. `NoiseDerivatives` values on the analytic OpenSimplex2 2D path now equal `GetNoise` exactly, where they previously differed by up to about 2e-6. New output (1D noise, 4D domain warp, derivative gradients) is pinned from this version on. |
 
 ## What to persist
 

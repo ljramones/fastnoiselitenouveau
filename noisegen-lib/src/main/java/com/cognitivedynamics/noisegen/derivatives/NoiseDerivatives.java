@@ -48,11 +48,11 @@ import com.cognitivedynamics.noisegen.FastNoiseLite;
  * {@link FastNoiseLite} with its settings at call time.
  *
  * <h2>Live instances and snapshots</h2>
- * <p>An instance made with a constructor is live: every call reads the current settings of the
- * wrapped {@link FastNoiseLite}. Reading them allocates a few small objects, because the
- * facade's enum getters copy their {@code values()} arrays. [EXT] {@link #snapshot(FastNoiseLite)}
- * reads the settings once. Its analytic path does not allocate, so the methods that write into
- * a caller's array are allocation-free. Take a new snapshot after changing the settings.
+ * <p>An instance made with a constructor is live: every call uses the current settings of the
+ * wrapped {@link FastNoiseLite}. It keeps its last copy of them and re-reads them only after the
+ * facade changes, so the methods that write into a caller's array are allocation-free while the
+ * settings stay the same. [EXT] {@link #snapshot(FastNoiseLite)} reads the settings once and
+ * ignores later changes; take a new snapshot after changing the settings.
  *
  * <p>Sampling methods do not modify the instance, so threads can share one as long as nobody
  * calls {@link #setEpsilon(float)} or {@link #setUseAnalytical(boolean)} or reconfigures a
@@ -90,6 +90,8 @@ public class NoiseDerivatives {
     private final FastNoiseLite noise;
     /** Settings read once by {@link #snapshot(FastNoiseLite)}, or {@code null} for a live instance. */
     private final GradientSettings frozen;
+    /** A live instance's last copy of the settings. Immutable, so a racy read is safe. */
+    private GradientSettings cached;
     private float epsilon = 0.001f;
     private boolean useAnalytical = true;
 
@@ -636,7 +638,13 @@ public class NoiseDerivatives {
     // ==================== Private Implementation ====================
 
     private GradientSettings settings() {
-        return frozen != null ? frozen : GradientSettings.capture(noise);
+        if (frozen != null) return frozen;
+        GradientSettings s = cached;
+        if (s == null || !s.matches(noise)) {
+            s = GradientSettings.capture(noise);
+            cached = s;
+        }
+        return s;
     }
 
     private static void checkDestination(float[] dest, int offset, int length) {
