@@ -39,6 +39,7 @@ public class SparseConvolutionNoise {
     private final int seed;
     private final float density;      // Impulses per unit area
     private final float kernelRadius; // Influence radius of each impulse
+    private final int cellRadius;
 
     // Hash primes for pseudo-random impulse placement
     private static final int PRIME1 = 198491317;
@@ -61,11 +62,20 @@ public class SparseConvolutionNoise {
      * @param seed Random seed
      * @param density Impulses per unit area (0.1 = sparse, 0.5 = dense)
      * @param kernelRadius Influence radius of each impulse
+     * @throws IllegalArgumentException if the radius is nonfinite, nonpositive,
+     *         or its ceiling reaches {@link Integer#MAX_VALUE}
      */
     public SparseConvolutionNoise(int seed, float density, float kernelRadius) {
+        double roundedRadius = Math.ceil(kernelRadius);
+        // The inclusive cell loops must be able to increment past their upper bound.
+        if (!(roundedRadius >= 1 && roundedRadius < Integer.MAX_VALUE)) {
+            throw new IllegalArgumentException("Kernel radius must be finite and positive with a ceiling below "
+                    + Integer.MAX_VALUE + ", got " + kernelRadius);
+        }
         this.seed = seed;
         this.density = density;
         this.kernelRadius = kernelRadius;
+        this.cellRadius = (int) roundedRadius;
     }
 
     /**
@@ -165,13 +175,12 @@ public class SparseConvolutionNoise {
         long cellY = floorCell(y);
         float localX = (float) (x - cellX);
         float localY = (float) (y - cellY);
-        int radius = (int) Math.ceil(kernelRadius);
         float sum = 0f;
 
         // Hash global cell indices and measure distances in cell-local coordinates.
-        for (int dy = -radius; dy <= radius; dy++) {
+        for (int dy = -cellRadius; dy <= cellRadius; dy++) {
             int hashY = foldCoordinate(cellY + dy);
-            for (int dx = -radius; dx <= radius; dx++) {
+            for (int dx = -cellRadius; dx <= cellRadius; dx++) {
                 int hashX = foldCoordinate(cellX + dx);
                 sum += evaluateCell2D(localX - dx, localY - dy, hashX, hashY);
             }
@@ -186,14 +195,13 @@ public class SparseConvolutionNoise {
         float localX = (float) (x - cellX);
         float localY = (float) (y - cellY);
         float localZ = (float) (z - cellZ);
-        int radius = (int) Math.ceil(kernelRadius);
         float sum = 0f;
 
-        for (int dz = -radius; dz <= radius; dz++) {
+        for (int dz = -cellRadius; dz <= cellRadius; dz++) {
             int hashZ = foldCoordinate(cellZ + dz);
-            for (int dy = -radius; dy <= radius; dy++) {
+            for (int dy = -cellRadius; dy <= cellRadius; dy++) {
                 int hashY = foldCoordinate(cellY + dy);
-                for (int dx = -radius; dx <= radius; dx++) {
+                for (int dx = -cellRadius; dx <= cellRadius; dx++) {
                     int hashX = foldCoordinate(cellX + dx);
                     sum += evaluateCell3D(localX - dx, localY - dy, localZ - dz, hashX, hashY, hashZ);
                 }

@@ -173,6 +173,25 @@ class AdvancedNoiseTest {
     class SparseConvolutionNoiseTests {
 
         @Test
+        void invalidKernelRadiiAreRejectedBeforeSampling() {
+            SparseConvolutionNoise noise = new SparseConvolutionNoise(42);
+            float[] invalid = {0f, -1f, Float.NaN, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY,
+                    0x1p31f, Float.MAX_VALUE};
+            for (float radius : invalid) {
+                assertThrows(IllegalArgumentException.class, () -> new SparseConvolutionNoise(42, 0.2f, radius));
+                assertThrows(IllegalArgumentException.class, () -> noise.withKernelRadius(radius));
+            }
+        }
+
+        @Test
+        void representableKernelRadiiAreAcceptedAtBothLimits() {
+            for (float radius : new float[] {Float.MIN_VALUE, Math.nextDown(0x1p31f)}) {
+                SparseConvolutionNoise noise = new SparseConvolutionNoise(42, 0.2f, radius);
+                assertEquals(radius, noise.getKernelRadius());
+            }
+        }
+
+        @Test
         void floatAndDoubleOverloadsSampleTheSameField() {
             SparseConvolutionNoise noise = new SparseConvolutionNoise(42);
             for (float x : new float[] {-12.75f, 0f, 2.75f, 10.5f, 8_388_609f}) {

@@ -375,8 +375,8 @@ DoublePrecisionNoise precise = new DoublePrecisionNoise(base);
 // Precise to the decimal at trillion-scale coordinates
 float value = precise.getNoise(1_000_000_000_000.5, 2_500_000_000_000.3);
 
-// 3D
-float value3D = precise.getNoise3D(x, y, z);
+// Sample the same point at a depth of 12.75.
+float value3D = precise.getNoise(1_000_000_000_000.5, 2_500_000_000_000.3, 12.75);
 ```
 
 ### TiledNoise
@@ -464,7 +464,7 @@ float cumulative = hier.sampleCumulative(x, y, 4);  // levels 0-4
 ```
 
 ### SparseConvolutionNoise
-Memory-efficient noise with constant memory usage.
+Memory use is constant. The kernel radius must be positive and finite, with a ceiling below `Integer.MAX_VALUE`. A radius rounded up to `r` visits `(2r + 1)²` cells per 2D sample and `(2r + 1)³` per 3D sample.
 
 ```java
 SparseConvolutionNoise sparse = new SparseConvolutionNoise(1337);
