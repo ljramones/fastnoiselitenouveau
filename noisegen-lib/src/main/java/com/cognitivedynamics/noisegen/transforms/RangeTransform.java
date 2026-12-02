@@ -87,4 +87,40 @@ public class RangeTransform implements NoiseTransform {
     public static RangeTransform fromNormalized(float min, float max) {
         return new RangeTransform(0f, 1f, min, max);
     }
+
+    /**
+     * [EXT] Get the lower bound of the input range.
+     *
+     * @return The lower bound of the input range
+     */
+    public float getInputMin() {
+        return inputMin;
+    }
+
+    /**
+     * [EXT] Get the upper bound of the input range.
+     *
+     * @return The upper bound of the input range
+     */
+    public float getInputMax() {
+        return inputMax;
+    }
+
+    /**
+     * [EXT] Get the output value for the lower input bound.
+     *
+     * @return The output value for the lower input bound
+     */
+    public float getOutputMin() {
+        return outputMin;
+    }
+
+    /**
+     * [EXT] Get the output value for the upper input bound.
+     *
+     * @return The output value for the upper input bound
+     */
+    public float getOutputMax() {
+        return outputMax;
+    }
 }

@@ -11,6 +11,15 @@ public final class SeedOffsetNode extends ModifierNode {
         this.offset = offset;
     }
 
+    /**
+     * Get the offset added to the evaluation seed.
+     *
+     * @return The seed offset
+     */
+    public int getOffset() {
+        return offset;
+    }
+
     @Override
     public double evaluate2D(int seed, double x, double y) {
         return source.evaluate2D(seed + offset, x, y);

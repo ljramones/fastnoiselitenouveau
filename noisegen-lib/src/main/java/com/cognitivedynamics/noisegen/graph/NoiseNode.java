@@ -233,4 +233,33 @@ public interface NoiseNode {
     default NoiseNode offset(double dx, double dy, double dz) {
         return new com.cognitivedynamics.noisegen.graph.nodes.modifier.DomainOffsetNode(this, dx, dy, dz);
     }
+
+    /**
+     * [EXT] Combine octaves of this node with the ping-pong fractal, using lacunarity 2,
+     * gain 0.5, ping-pong strength 2 and no weighting, like the facade's defaults.
+     *
+     * @param octaves The number of octaves
+     * @return A new ping-pong fractal node over this node
+     * @throws IllegalArgumentException if {@code octaves < 1}
+     */
+    default com.cognitivedynamics.noisegen.graph.nodes.fractal.PingPongNode pingPong(int octaves) {
+        return new com.cognitivedynamics.noisegen.graph.nodes.fractal.PingPongNode(this, octaves);
+    }
+
+    /**
+     * [EXT] Warp the input coordinates with {@code FastNoiseLite}'s gradient domain warp before
+     * evaluating this node. The result is a single-octave warp with the facade's default fractal
+     * settings; refine it with
+     * {@link com.cognitivedynamics.noisegen.graph.nodes.warp.GradientWarpNode#withFractal}.
+     *
+     * @param warpType The warp algorithm
+     * @param amplitude The warp amplitude
+     * @param frequency The warp frequency
+     * @return A new gradient warp node over this node
+     * @throws IllegalArgumentException if {@code warpType} is null or a float is not finite
+     */
+    default com.cognitivedynamics.noisegen.graph.nodes.warp.GradientWarpNode gradientWarp(
+            com.cognitivedynamics.noisegen.NoiseTypes.DomainWarpType warpType, float amplitude, float frequency) {
+        return new com.cognitivedynamics.noisegen.graph.nodes.warp.GradientWarpNode(this, warpType, amplitude, frequency);
+    }
 }

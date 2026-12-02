@@ -219,4 +219,13 @@ public class QuantizeTransform implements NoiseTransform {
         }
         return new QuantizeTransform(steps, false, 0f);
     }
+
+    /**
+     * [EXT] Get the dither amount, as a fraction of the mean step size.
+     *
+     * @return The dither amount, as a fraction of the mean step size
+     */
+    public float getDitherAmount() {
+        return ditherAmount;
+    }
 }
