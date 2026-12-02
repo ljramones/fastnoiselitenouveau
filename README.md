@@ -728,9 +728,12 @@ float value = sparse.getNoise(x, y);
 Plain 2D OpenSimplex2 supports analytical world-space gradients. Other configurations and 3D sampling use central differences of the configured field.
 
 ```java
+import com.cognitivedynamics.noisegen.FastNoiseLite;
 import com.cognitivedynamics.noisegen.derivatives.NoiseDerivatives;
 
+FastNoiseLite noise = new FastNoiseLite(1337);
 NoiseDerivatives deriv = new NoiseDerivatives(noise);
+float x = 10f, y = 20f, heightScale = 8f;
 
 // Get noise value and gradient together
 NoiseDerivatives.NoiseWithGradient2D result = deriv.getNoiseWithGradient2D(x, y);
@@ -741,8 +744,8 @@ float dy = result.dy;
 // Compute surface normal for terrain lighting
 float[] normal = deriv.computeNormal2D(x, y, heightScale);
 
-// Generate normal map texture
-byte[] normalMap = deriv.generateNormalMapRGB(width, height, worldSize, heightScale);
+// Sample a 256 × 256 texture from (0, 0) with one world unit between pixels.
+byte[] normalMap = deriv.generateNormalMapRGB(0f, 0f, 256, 256, 1f, heightScale);
 ```
 
 ---

@@ -176,12 +176,12 @@ FastNoiseLite.FractalType.DomainWarpIndependent
 
 ### Fractal Characteristics
 
-| Type | Output | Best For |
+| Type | Typical output with default settings | Best For |
 |------|--------|----------|
 | FBm | [-1, 1] | Terrain, clouds, general |
-| Ridged | [0, 1] | Mountains, ridges, veins |
-| PingPong | [0, 1] | Terraced, banded patterns |
-| Billow | [0, 1] | Puffy clouds, soft hills |
+| Ridged | [-1, 1] | Mountains, ridges, veins |
+| PingPong | [-1, 1] | Terraced, banded patterns |
+| Billow | [-1, 1] | Puffy clouds, soft hills |
 | HybridMulti | varies | Eroded terrain |
 
 ---
@@ -525,11 +525,11 @@ int[] rgb = deriv.normalToRGB(normal);
 ### Generate Normal Map
 
 ```java
-// Generate full normal map texture
 byte[] normalMap = deriv.generateNormalMapRGB(
-    width, height,     // Texture dimensions
-    worldSize,         // World units covered by texture
-    heightScale        // Height multiplier
+    0f, 0f,        // World coordinates of the first pixel
+    256, 256,      // Width and height in pixels
+    1f,            // World units between adjacent samples
+    8f             // Height multiplier for the surface normals
 );
 ```
 
@@ -642,7 +642,7 @@ noise.SetFractalType(FractalType.Ridged);
 noise.SetFractalOctaves(5);
 noise.SetFrequency(0.01f);
 
-float height = noise.GetNoise(x, y);  // [0, 1], sharp ridges
+float height = noise.GetNoise(x, y);  // Signed height with sharp ridges
 ```
 
 ### Domain Warped Terrain

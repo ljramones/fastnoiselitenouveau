@@ -2,6 +2,8 @@ package com.cognitivedynamics.noisegen.derivatives;
 
 import com.cognitivedynamics.noisegen.FastNoiseLite;
 
+import static com.cognitivedynamics.noisegen.NoiseUtils.centralDifference;
+
 /**
  * Noise derivatives and normal map generation utilities.
  *
@@ -411,30 +413,20 @@ public class NoiseDerivatives {
     }
 
     private NoiseWithGradient2D getNumericalDerivatives2D(float x, float y) {
-        float value = noise.GetNoise(x, y);
-        float vx1 = noise.GetNoise(x + epsilon, y);
-        float vx2 = noise.GetNoise(x - epsilon, y);
-        float vy1 = noise.GetNoise(x, y + epsilon);
-        float vy2 = noise.GetNoise(x, y - epsilon);
-
-        float dx = (vx1 - vx2) / (2 * epsilon);
-        float dy = (vy1 - vy2) / (2 * epsilon);
+        int seed = noise.GetSeed();
+        float value = noise.getNoiseWithSeed(seed, x, y);
+        float dx = centralDifference(x, epsilon, sx -> noise.getNoiseWithSeed(seed, sx, y));
+        float dy = centralDifference(y, epsilon, sy -> noise.getNoiseWithSeed(seed, x, sy));
 
         return new NoiseWithGradient2D(value, dx, dy);
     }
 
     private NoiseWithGradient3D getNumericalDerivatives3D(float x, float y, float z) {
-        float value = noise.GetNoise(x, y, z);
-        float vx1 = noise.GetNoise(x + epsilon, y, z);
-        float vx2 = noise.GetNoise(x - epsilon, y, z);
-        float vy1 = noise.GetNoise(x, y + epsilon, z);
-        float vy2 = noise.GetNoise(x, y - epsilon, z);
-        float vz1 = noise.GetNoise(x, y, z + epsilon);
-        float vz2 = noise.GetNoise(x, y, z - epsilon);
-
-        float dx = (vx1 - vx2) / (2 * epsilon);
-        float dy = (vy1 - vy2) / (2 * epsilon);
-        float dz = (vz1 - vz2) / (2 * epsilon);
+        int seed = noise.GetSeed();
+        float value = noise.getNoiseWithSeed(seed, x, y, z);
+        float dx = centralDifference(x, epsilon, sx -> noise.getNoiseWithSeed(seed, sx, y, z));
+        float dy = centralDifference(y, epsilon, sy -> noise.getNoiseWithSeed(seed, x, sy, z));
+        float dz = centralDifference(z, epsilon, sz -> noise.getNoiseWithSeed(seed, x, y, sz));
 
         return new NoiseWithGradient3D(value, dx, dy, dz);
     }

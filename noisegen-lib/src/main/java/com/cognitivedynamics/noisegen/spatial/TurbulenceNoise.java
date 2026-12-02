@@ -2,6 +2,8 @@ package com.cognitivedynamics.noisegen.spatial;
 
 import com.cognitivedynamics.noisegen.FastNoiseLite;
 
+import static com.cognitivedynamics.noisegen.NoiseUtils.centralDifference;
+
 /**
  * Advanced turbulence and curl noise utilities.
  *
@@ -146,14 +148,9 @@ public class TurbulenceNoise {
      * @return float[2] containing (curl_x, curl_y)
      */
     public float[] curl2D(float x, float y) {
-        // Compute partial derivatives using central differences
-        float n1 = noise.GetNoise(x, y + EPSILON);
-        float n2 = noise.GetNoise(x, y - EPSILON);
-        float n3 = noise.GetNoise(x + EPSILON, y);
-        float n4 = noise.GetNoise(x - EPSILON, y);
-
-        float dndx = (n3 - n4) / (2 * EPSILON);
-        float dndy = (n1 - n2) / (2 * EPSILON);
+        int seed = noise.GetSeed();
+        float dndx = centralDifference(x, EPSILON, sx -> noise.getNoiseWithSeed(seed, sx, y));
+        float dndy = centralDifference(y, EPSILON, sy -> noise.getNoiseWithSeed(seed, x, sy));
 
         // Curl is perpendicular to gradient
         return new float[] { dndy, -dndx };
@@ -171,39 +168,18 @@ public class TurbulenceNoise {
      * @return float[3] containing (curl_x, curl_y, curl_z)
      */
     public float[] curl3D(float x, float y, float z) {
-        // Sample noise at offset positions for gradient estimation
+        int seedX = noise.GetSeed();
+        int seedY = seedX + 1000;
+        int seedZ = seedX + 2000;
 
-        int seed = noise.GetSeed();
+        float dPxDy = centralDifference(y, EPSILON, sy -> noise.getNoiseWithSeed(seedX, x, sy, z));
+        float dPxDz = centralDifference(z, EPSILON, sz -> noise.getNoiseWithSeed(seedX, x, y, sz));
+        float dPyDx = centralDifference(x, EPSILON, sx -> noise.getNoiseWithSeed(seedY, sx, y, z));
+        float dPyDz = centralDifference(z, EPSILON, sz -> noise.getNoiseWithSeed(seedY, x, y, sz));
+        float dPzDx = centralDifference(x, EPSILON, sx -> noise.getNoiseWithSeed(seedZ, sx, y, z));
+        float dPzDy = centralDifference(y, EPSILON, sy -> noise.getNoiseWithSeed(seedZ, x, sy, z));
 
-        // First potential field (for curl y and z components)
-        float p1_y1 = noise.getNoiseWithSeed(seed, x, y + EPSILON, z);
-        float p1_y2 = noise.getNoiseWithSeed(seed, x, y - EPSILON, z);
-        float p1_z1 = noise.getNoiseWithSeed(seed, x, y, z + EPSILON);
-        float p1_z2 = noise.getNoiseWithSeed(seed, x, y, z - EPSILON);
-
-        // Second potential field (for curl x and z components)
-        float p2_x1 = noise.getNoiseWithSeed(seed + 1000, x + EPSILON, y, z);
-        float p2_x2 = noise.getNoiseWithSeed(seed + 1000, x - EPSILON, y, z);
-        float p2_z1 = noise.getNoiseWithSeed(seed + 1000, x, y, z + EPSILON);
-        float p2_z2 = noise.getNoiseWithSeed(seed + 1000, x, y, z - EPSILON);
-
-        // Third potential field (for curl x and y components)
-        float p3_x1 = noise.getNoiseWithSeed(seed + 2000, x + EPSILON, y, z);
-        float p3_x2 = noise.getNoiseWithSeed(seed + 2000, x - EPSILON, y, z);
-        float p3_y1 = noise.getNoiseWithSeed(seed + 2000, x, y + EPSILON, z);
-        float p3_y2 = noise.getNoiseWithSeed(seed + 2000, x, y - EPSILON, z);
-
-        // Compute curl components
-        // curl_x = dPz/dy - dPy/dz
-        float curlX = (p3_y1 - p3_y2) / (2 * EPSILON) - (p2_z1 - p2_z2) / (2 * EPSILON);
-
-        // curl_y = dPx/dz - dPz/dx
-        float curlY = (p1_z1 - p1_z2) / (2 * EPSILON) - (p3_x1 - p3_x2) / (2 * EPSILON);
-
-        // curl_z = dPy/dx - dPx/dy
-        float curlZ = (p2_x1 - p2_x2) / (2 * EPSILON) - (p1_y1 - p1_y2) / (2 * EPSILON);
-
-        return new float[] { curlX, curlY, curlZ };
+        return new float[] {dPzDy - dPyDz, dPxDz - dPzDx, dPyDx - dPxDy};
     }
 
     /**

@@ -7,6 +7,7 @@ import com.cognitivedynamics.noisegen.graph.NoiseNode;
 import com.cognitivedynamics.noisegen.graph.util.BulkEvaluator;
 import com.cognitivedynamics.noisegen.spatial.ChunkedNoise;
 import com.cognitivedynamics.noisegen.spatial.DoublePrecisionNoise;
+import com.cognitivedynamics.noisegen.spatial.TurbulenceNoise;
 import com.cognitivedynamics.noisegen.transforms.ChainedTransform;
 import com.cognitivedynamics.noisegen.transforms.QuantizeTransform;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,59 @@ class SamplingContractTest {
         noise.SetFractalType(FastNoiseLite.FractalType.None);
         noise.SetFrequency(0);
         assertArrayEquals(new float[2], derivatives.getGradient2D(x,y), 0f);
+    }
+
+    @Test
+    void numericalGradientsResolveSubFloatOffsets() {
+        FastNoiseLite noise = new FastNoiseLite(1337);
+        NoiseDerivatives derivatives = new NoiseDerivatives(noise);
+        derivatives.setUseAnalytical(false);
+        float x = 100_000, y = 100_004, z = 100_011;
+        // A wider reference step is exactly representable in float at all three coordinates.
+        float h = 0.125f;
+        float[] expected2D = {
+                (noise.GetNoise(x + h, y) - noise.GetNoise(x - h, y)) / (2 * h),
+                (noise.GetNoise(x, y + h) - noise.GetNoise(x, y - h)) / (2 * h)
+        };
+        float[] expected3D = {
+                (noise.GetNoise(x + h, y, z) - noise.GetNoise(x - h, y, z)) / (2 * h),
+                (noise.GetNoise(x, y + h, z) - noise.GetNoise(x, y - h, z)) / (2 * h),
+                (noise.GetNoise(x, y, z + h) - noise.GetNoise(x, y, z - h)) / (2 * h)
+        };
+        assertArrayEquals(expected2D, derivatives.getGradient2D(x, y), 0.0001f);
+        assertArrayEquals(expected3D, derivatives.getGradient3D(x, y, z), 0.0001f);
+    }
+
+    @Test
+    void curlResolvesSubFloatOffsetsForEachPotential() {
+        FastNoiseLite noise = new FastNoiseLite(1337);
+        TurbulenceNoise turbulence = new TurbulenceNoise(noise);
+        float x = 100_000, y = 100_004, z = 100_011;
+        NoiseDerivatives field = new NoiseDerivatives(noise, 0.125f);
+        float[] planar = field.getGradient2D(x, y);
+        assertArrayEquals(new float[] {planar[1], -planar[0]}, turbulence.curl2D(x, y), 0.0001f);
+
+        float[] px = field.getGradient3D(x, y, z);
+        float[] py = new NoiseDerivatives(new FastNoiseLite(2337), 0.125f).getGradient3D(x, y, z);
+        float[] pz = new NoiseDerivatives(new FastNoiseLite(3337), 0.125f).getGradient3D(x, y, z);
+        float[] expected = {pz[1] - py[2], px[2] - pz[0], py[0] - px[1]};
+        assertArrayEquals(expected, turbulence.curl3D(x, y, z), 0.0001f);
+    }
+
+    @Test
+    void numericalGradientUsesActualSpacingAtAstronomicalCoordinates() {
+        // Subtract the center before converting the sample to float so the field has an exact unit slope.
+        for (float center : new float[] {1e12f, -1e15f}) {
+            FastNoiseLite linear = new FastNoiseLite() {
+                @Override
+                public float getNoiseWithSeed(int seed, double x, double y) {
+                    return (float) (x - center);
+                }
+            };
+            NoiseDerivatives derivatives = new NoiseDerivatives(linear);
+            derivatives.setUseAnalytical(false);
+            assertArrayEquals(new float[] {1f, 0f}, derivatives.getGradient2D(center, 0f));
+        }
     }
 
     @Test

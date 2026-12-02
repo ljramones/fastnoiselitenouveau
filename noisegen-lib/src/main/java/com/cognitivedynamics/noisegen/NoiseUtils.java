@@ -23,6 +23,8 @@ package com.cognitivedynamics.noisegen;
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+import java.util.function.DoubleUnaryOperator;
+
 import static com.cognitivedynamics.noisegen.NoiseGradients.*;
 
 /**
@@ -42,6 +44,15 @@ public final class NoiseUtils {
     public static final int PrimeW = 1183186591;
 
     // ==================== Fast Math Functions ====================
+
+    /** Estimate a slope using the actual distance between two double-precision sample coordinates. */
+    public static float centralDifference(double coordinate, double epsilon, DoubleUnaryOperator sample) {
+        if (epsilon == 0) return Float.NaN;
+        double step = Math.max(Math.abs(epsilon), Math.ulp(coordinate));
+        double lower = coordinate - step;
+        double upper = coordinate + step;
+        return (float) ((sample.applyAsDouble(upper) - sample.applyAsDouble(lower)) / (upper - lower));
+    }
 
     public static float FastMin(float a, float b) {
         return a < b ? a : b;
