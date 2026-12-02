@@ -27,7 +27,9 @@ import com.cognitivedynamics.noisegen.NoiseConfig;
 import com.cognitivedynamics.noisegen.NoiseTypes.DomainWarpType;
 import com.cognitivedynamics.noisegen.NoiseTypes.TransformType3D;
 import com.cognitivedynamics.noisegen.Vector2;
+import com.cognitivedynamics.noisegen.Vector2d;
 import com.cognitivedynamics.noisegen.Vector3;
+import com.cognitivedynamics.noisegen.Vector3d;
 
 import static com.cognitivedynamics.noisegen.NoiseGradients.*;
 import static com.cognitivedynamics.noisegen.NoiseUtils.*;
@@ -47,12 +49,21 @@ public class DomainWarpProcessor {
     // ==================== Domain Warp Single ====================
 
     public void domainWarpSingle(Vector2 coord) {
+        warpSingle(coord, null);
+    }
+
+    /** Double-precision variant of {@link #domainWarpSingle(Vector2)}. */
+    public void domainWarpSingle(Vector2d coord) {
+        warpSingle(null, coord);
+    }
+
+    private void warpSingle(Vector2 f, Vector2d d) {
         int seed = config.getSeed();
         float amp = config.getDomainWarpAmp() * config.getFractalBounding();
         float freq = config.getFrequency();
 
-        double xs = coord.x;
-        double ys = coord.y;
+        double xs = d == null ? f.x : d.x;
+        double ys = d == null ? f.y : d.y;
         DomainWarpType warpType = config.getDomainWarpType();
 
         switch (warpType) {
@@ -69,17 +80,26 @@ public class DomainWarpProcessor {
                 break;
         }
 
-        doSingleDomainWarp(seed, amp, freq, xs, ys, coord);
+        doSingleDomainWarp(seed, amp, freq, xs, ys, f, d);
     }
 
     public void domainWarpSingle(Vector3 coord) {
+        warpSingle(coord, null);
+    }
+
+    /** Double-precision variant of {@link #domainWarpSingle(Vector3)}. */
+    public void domainWarpSingle(Vector3d coord) {
+        warpSingle(null, coord);
+    }
+
+    private void warpSingle(Vector3 f, Vector3d d) {
         int seed = config.getSeed();
         float amp = config.getDomainWarpAmp() * config.getFractalBounding();
         float freq = config.getFrequency();
 
-        double xs = coord.x;
-        double ys = coord.y;
-        double zs = coord.z;
+        double xs = d == null ? f.x : d.x;
+        double ys = d == null ? f.y : d.y;
+        double zs = d == null ? f.z : d.z;
         TransformType3D warpTransformType3D = config.getWarpTransformType3D();
 
         switch (warpTransformType3D) {
@@ -113,12 +133,21 @@ public class DomainWarpProcessor {
                 break;
         }
 
-        doSingleDomainWarp(seed, amp, freq, xs, ys, zs, coord);
+        doSingleDomainWarp(seed, amp, freq, xs, ys, zs, f, d);
     }
 
     // ==================== Domain Warp Fractal Progressive ====================
 
     public void domainWarpFractalProgressive(Vector2 coord) {
+        warpProgressive(coord, null);
+    }
+
+    /** Double-precision variant of {@link #domainWarpFractalProgressive(Vector2)}. */
+    public void domainWarpFractalProgressive(Vector2d coord) {
+        warpProgressive(null, coord);
+    }
+
+    private void warpProgressive(Vector2 f, Vector2d d) {
         int seed = config.getSeed();
         float amp = config.getDomainWarpAmp() * config.getFractalBounding();
         float freq = config.getFrequency();
@@ -127,8 +156,8 @@ public class DomainWarpProcessor {
         float lacunarity = config.getLacunarity();
 
         for (int i = 0; i < config.getOctaves(); i++) {
-            double xs = coord.x;
-            double ys = coord.y;
+            double xs = d == null ? f.x : d.x;
+            double ys = d == null ? f.y : d.y;
             switch (warpType) {
                 case OpenSimplex2:
                 case OpenSimplex2Reduced: {
@@ -143,7 +172,7 @@ public class DomainWarpProcessor {
                     break;
             }
 
-            doSingleDomainWarp(seed, amp, freq, xs, ys, coord);
+            doSingleDomainWarp(seed, amp, freq, xs, ys, f, d);
 
             seed++;
             amp *= gain;
@@ -152,6 +181,15 @@ public class DomainWarpProcessor {
     }
 
     public void domainWarpFractalProgressive(Vector3 coord) {
+        warpProgressive(coord, null);
+    }
+
+    /** Double-precision variant of {@link #domainWarpFractalProgressive(Vector3)}. */
+    public void domainWarpFractalProgressive(Vector3d coord) {
+        warpProgressive(null, coord);
+    }
+
+    private void warpProgressive(Vector3 f, Vector3d d) {
         int seed = config.getSeed();
         float amp = config.getDomainWarpAmp() * config.getFractalBounding();
         float freq = config.getFrequency();
@@ -160,9 +198,9 @@ public class DomainWarpProcessor {
         float lacunarity = config.getLacunarity();
 
         for (int i = 0; i < config.getOctaves(); i++) {
-            double xs = coord.x;
-            double ys = coord.y;
-            double zs = coord.z;
+            double xs = d == null ? f.x : d.x;
+            double ys = d == null ? f.y : d.y;
+            double zs = d == null ? f.z : d.z;
             switch (warpTransformType3D) {
                 case ImproveXYPlanes: {
                     double xy = xs + ys;
@@ -194,7 +232,7 @@ public class DomainWarpProcessor {
                     break;
             }
 
-            doSingleDomainWarp(seed, amp, freq, xs, ys, zs, coord);
+            doSingleDomainWarp(seed, amp, freq, xs, ys, zs, f, d);
 
             seed++;
             amp *= gain;
@@ -205,8 +243,17 @@ public class DomainWarpProcessor {
     // ==================== Domain Warp Fractal Independent ====================
 
     public void domainWarpFractalIndependent(Vector2 coord) {
-        double xs = coord.x;
-        double ys = coord.y;
+        warpIndependent(coord, null);
+    }
+
+    /** Double-precision variant of {@link #domainWarpFractalIndependent(Vector2)}. */
+    public void domainWarpFractalIndependent(Vector2d coord) {
+        warpIndependent(null, coord);
+    }
+
+    private void warpIndependent(Vector2 f, Vector2d d) {
+        double xs = d == null ? f.x : d.x;
+        double ys = d == null ? f.y : d.y;
         DomainWarpType warpType = config.getDomainWarpType();
 
         switch (warpType) {
@@ -230,7 +277,7 @@ public class DomainWarpProcessor {
         float lacunarity = config.getLacunarity();
 
         for (int i = 0; i < config.getOctaves(); i++) {
-            doSingleDomainWarp(seed, amp, freq, xs, ys, coord);
+            doSingleDomainWarp(seed, amp, freq, xs, ys, f, d);
 
             seed++;
             amp *= gain;
@@ -239,9 +286,18 @@ public class DomainWarpProcessor {
     }
 
     public void domainWarpFractalIndependent(Vector3 coord) {
-        double xs = coord.x;
-        double ys = coord.y;
-        double zs = coord.z;
+        warpIndependent(coord, null);
+    }
+
+    /** Double-precision variant of {@link #domainWarpFractalIndependent(Vector3)}. */
+    public void domainWarpFractalIndependent(Vector3d coord) {
+        warpIndependent(null, coord);
+    }
+
+    private void warpIndependent(Vector3 f, Vector3d d) {
+        double xs = d == null ? f.x : d.x;
+        double ys = d == null ? f.y : d.y;
+        double zs = d == null ? f.z : d.z;
         TransformType3D warpTransformType3D = config.getWarpTransformType3D();
 
         switch (warpTransformType3D) {
@@ -282,7 +338,7 @@ public class DomainWarpProcessor {
         float lacunarity = config.getLacunarity();
 
         for (int i = 0; i < config.getOctaves(); i++) {
-            doSingleDomainWarp(seed, amp, freq, xs, ys, zs, coord);
+            doSingleDomainWarp(seed, amp, freq, xs, ys, zs, f, d);
 
             seed++;
             amp *= gain;
@@ -292,37 +348,60 @@ public class DomainWarpProcessor {
 
     // ==================== Internal Methods ====================
 
-    private void doSingleDomainWarp(int seed, float amp, float freq, double x, double y, Vector2 coord) {
+    // Exactly one target is non-null. The float target rounds after each octave as upstream does.
+    private static void add(Vector2 f, Vector2d d, float dx, float dy) {
+        if (d == null) {
+            f.x += dx;
+            f.y += dy;
+        } else {
+            d.x += dx;
+            d.y += dy;
+        }
+    }
+
+    private static void add(Vector3 f, Vector3d d, float dx, float dy, float dz) {
+        if (d == null) {
+            f.x += dx;
+            f.y += dy;
+            f.z += dz;
+        } else {
+            d.x += dx;
+            d.y += dy;
+            d.z += dz;
+        }
+    }
+
+    private void doSingleDomainWarp(int seed, float amp, float freq, double x, double y, Vector2 f, Vector2d d) {
         switch (config.getDomainWarpType()) {
             case OpenSimplex2:
-                singleDomainWarpSimplexGradient(seed, amp * 38.283687591552734375f, freq, x, y, coord, false);
+                singleDomainWarpSimplexGradient(seed, amp * 38.283687591552734375f, freq, x, y, f, d, false);
                 break;
             case OpenSimplex2Reduced:
-                singleDomainWarpSimplexGradient(seed, amp * 16.0f, freq, x, y, coord, true);
+                singleDomainWarpSimplexGradient(seed, amp * 16.0f, freq, x, y, f, d, true);
                 break;
             case BasicGrid:
-                singleDomainWarpBasicGrid(seed, amp, freq, x, y, coord);
+                singleDomainWarpBasicGrid(seed, amp, freq, x, y, f, d);
                 break;
         }
     }
 
-    private void doSingleDomainWarp(int seed, float amp, float freq, double x, double y, double z, Vector3 coord) {
+    private void doSingleDomainWarp(int seed, float amp, float freq, double x, double y, double z, Vector3 f, Vector3d d) {
         switch (config.getDomainWarpType()) {
             case OpenSimplex2:
-                singleDomainWarpOpenSimplex2Gradient(seed, amp * 32.69428253173828125f, freq, x, y, z, coord, false);
+                singleDomainWarpOpenSimplex2Gradient(seed, amp * 32.69428253173828125f, freq, x, y, z, f, d, false);
                 break;
             case OpenSimplex2Reduced:
-                singleDomainWarpOpenSimplex2Gradient(seed, amp * 7.71604938271605f, freq, x, y, z, coord, true);
+                singleDomainWarpOpenSimplex2Gradient(seed, amp * 7.71604938271605f, freq, x, y, z, f, d, true);
                 break;
             case BasicGrid:
-                singleDomainWarpBasicGrid(seed, amp, freq, x, y, z, coord);
+                singleDomainWarpBasicGrid(seed, amp, freq, x, y, z, f, d);
                 break;
         }
     }
 
     // ==================== Domain Warp Basic Grid ====================
 
-    private void singleDomainWarpBasicGrid(int seed, float warpAmp, float frequency, double x, double y, Vector2 coord) {
+    private void singleDomainWarpBasicGrid(int seed, float warpAmp, float frequency, double x, double y, Vector2 f, Vector2d d) {
         double xf = x * frequency;
         double yf = y * frequency;
 
@@ -351,11 +430,10 @@ public class DomainWarpProcessor {
         float lx1x = Lerp(randomVector2D(hash0), randomVector2D(hash1), xs);
         float ly1x = Lerp(randomVector2D(hash0 | 1), randomVector2D(hash1 | 1), xs);
 
-        coord.x += Lerp(lx0x, lx1x, ys) * warpAmp;
-        coord.y += Lerp(ly0x, ly1x, ys) * warpAmp;
+        add(f, d, Lerp(lx0x, lx1x, ys) * warpAmp, Lerp(ly0x, ly1x, ys) * warpAmp);
     }
 
-    private void singleDomainWarpBasicGrid(int seed, float warpAmp, float frequency, double x, double y, double z, Vector3 coord) {
+    private void singleDomainWarpBasicGrid(int seed, float warpAmp, float frequency, double x, double y, double z, Vector3 f, Vector3d d) {
         double xf = x * frequency;
         double yf = y * frequency;
         double zf = z * frequency;
@@ -410,14 +488,14 @@ public class DomainWarpProcessor {
         ly1x = Lerp(randomVector3D(hash0 | 1), randomVector3D(hash1 | 1), xs);
         lz1x = Lerp(randomVector3D(hash0 | 2), randomVector3D(hash1 | 2), xs);
 
-        coord.x += Lerp(lx0y, Lerp(lx0x, lx1x, ys), zs) * warpAmp;
-        coord.y += Lerp(ly0y, Lerp(ly0x, ly1x, ys), zs) * warpAmp;
-        coord.z += Lerp(lz0y, Lerp(lz0x, lz1x, ys), zs) * warpAmp;
+        add(f, d, Lerp(lx0y, Lerp(lx0x, lx1x, ys), zs) * warpAmp,
+                Lerp(ly0y, Lerp(ly0x, ly1x, ys), zs) * warpAmp,
+                Lerp(lz0y, Lerp(lz0x, lz1x, ys), zs) * warpAmp);
     }
 
     // ==================== Domain Warp Simplex/OpenSimplex2 ====================
 
-    private void singleDomainWarpSimplexGradient(int seed, float warpAmp, float frequency, double x, double y, Vector2 coord, boolean outGradOnly) {
+    private void singleDomainWarpSimplexGradient(int seed, float warpAmp, float frequency, double x, double y, Vector2 f, Vector2d d, boolean outGradOnly) {
         final float SQRT3 = 1.7320508075688772935274463415059f;
         final float G2 = (3 - SQRT3) / 6;
 
@@ -545,11 +623,10 @@ public class DomainWarpProcessor {
             }
         }
 
-        coord.x += vx * warpAmp;
-        coord.y += vy * warpAmp;
+        add(f, d, vx * warpAmp, vy * warpAmp);
     }
 
-    private void singleDomainWarpOpenSimplex2Gradient(int seed, float warpAmp, float frequency, double x, double y, double z, Vector3 coord, boolean outGradOnly) {
+    private void singleDomainWarpOpenSimplex2Gradient(int seed, float warpAmp, float frequency, double x, double y, double z, Vector3 f, Vector3d d, boolean outGradOnly) {
         x *= frequency;
         y *= frequency;
         z *= frequency;
@@ -683,8 +760,6 @@ public class DomainWarpProcessor {
             seed += 1293373;
         }
 
-        coord.x += vx * warpAmp;
-        coord.y += vy * warpAmp;
-        coord.z += vz * warpAmp;
+        add(f, d, vx * warpAmp, vy * warpAmp, vz * warpAmp);
     }
 }

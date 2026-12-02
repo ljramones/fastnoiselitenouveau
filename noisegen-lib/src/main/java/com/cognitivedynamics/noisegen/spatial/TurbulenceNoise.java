@@ -33,6 +33,12 @@ import static com.cognitivedynamics.noisegen.NoiseUtils.centralDifference;
  * float warped = turbulence.warpedTurbulence(x, y, 4, 30f);
  * }</pre>
  *
+ * <p>Curl vectors are central differences of the base field. The step is 1% of a noise
+ * cell at each octave's frequency, so accuracy does not depend on the frequency. The 3D
+ * OpenSimplex2 kernel inherited from upstream has small value steps at some cell boundaries,
+ * and a difference that straddles one carries a small error. Configure the base generator
+ * with {@code OpenSimplex2S} for the smoothest 3D curl fields.
+ *
  * <p><b>Extension:</b> This class is not part of the original FastNoiseLite library.
  */
 public class TurbulenceNoise {
@@ -42,8 +48,14 @@ public class TurbulenceNoise {
     private float lacunarity = 2.0f;
     private float persistence = 0.5f;
 
-    // Small epsilon for derivative calculation
-    private static final float EPSILON = 0.001f;
+    // Derivative step as a fraction of one noise cell. A fixed world-space step shrinks
+    // in noise space at low frequencies and magnifies lattice-boundary value steps.
+    private static final double CELL_FRACTION_STEP = 0.01;
+
+    private static double differenceStep(float sampleFrequency) {
+        // A zero frequency samples a constant field, so any finite step gives a zero slope.
+        return sampleFrequency == 0 ? 1.0 : CELL_FRACTION_STEP / Math.abs(sampleFrequency);
+    }
 
     /**
      * Create turbulence noise with a base noise generator.
@@ -157,8 +169,9 @@ public class TurbulenceNoise {
 
     private float[] curl2D(float x, float y, float sampleFrequency) {
         int seed = noise.GetSeed();
-        float dndx = centralDifference(x, EPSILON, sx -> noise.getNoiseAtFrequency(seed, sampleFrequency, sx, y));
-        float dndy = centralDifference(y, EPSILON, sy -> noise.getNoiseAtFrequency(seed, sampleFrequency, x, sy));
+        double h = differenceStep(sampleFrequency);
+        float dndx = centralDifference(x, h, sx -> noise.getNoiseAtFrequency(seed, sampleFrequency, sx, y));
+        float dndy = centralDifference(y, h, sy -> noise.getNoiseAtFrequency(seed, sampleFrequency, x, sy));
 
         // Curl is perpendicular to gradient
         return new float[] { dndy, -dndx };
@@ -184,12 +197,13 @@ public class TurbulenceNoise {
         int seedY = seedX + 1000;
         int seedZ = seedX + 2000;
 
-        float dPxDy = centralDifference(y, EPSILON, sy -> noise.getNoiseAtFrequency(seedX, sampleFrequency, x, sy, z));
-        float dPxDz = centralDifference(z, EPSILON, sz -> noise.getNoiseAtFrequency(seedX, sampleFrequency, x, y, sz));
-        float dPyDx = centralDifference(x, EPSILON, sx -> noise.getNoiseAtFrequency(seedY, sampleFrequency, sx, y, z));
-        float dPyDz = centralDifference(z, EPSILON, sz -> noise.getNoiseAtFrequency(seedY, sampleFrequency, x, y, sz));
-        float dPzDx = centralDifference(x, EPSILON, sx -> noise.getNoiseAtFrequency(seedZ, sampleFrequency, sx, y, z));
-        float dPzDy = centralDifference(y, EPSILON, sy -> noise.getNoiseAtFrequency(seedZ, sampleFrequency, x, sy, z));
+        double h = differenceStep(sampleFrequency);
+        float dPxDy = centralDifference(y, h, sy -> noise.getNoiseAtFrequency(seedX, sampleFrequency, x, sy, z));
+        float dPxDz = centralDifference(z, h, sz -> noise.getNoiseAtFrequency(seedX, sampleFrequency, x, y, sz));
+        float dPyDx = centralDifference(x, h, sx -> noise.getNoiseAtFrequency(seedY, sampleFrequency, sx, y, z));
+        float dPyDz = centralDifference(z, h, sz -> noise.getNoiseAtFrequency(seedY, sampleFrequency, x, y, sz));
+        float dPzDx = centralDifference(x, h, sx -> noise.getNoiseAtFrequency(seedZ, sampleFrequency, sx, y, z));
+        float dPzDy = centralDifference(y, h, sy -> noise.getNoiseAtFrequency(seedZ, sampleFrequency, x, sy, z));
 
         return new float[] {dPzDy - dPyDz, dPxDz - dPzDx, dPyDx - dPxDy};
     }

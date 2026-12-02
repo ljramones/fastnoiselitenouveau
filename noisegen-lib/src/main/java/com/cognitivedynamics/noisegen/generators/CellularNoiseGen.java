@@ -31,9 +31,14 @@ import static com.cognitivedynamics.noisegen.NoiseUtils.*;
 
 /**
  * Cellular (Voronoi/Worley) noise generator implementation.
+ *
+ * <p>Configure an instance through the constructor, or derive a reconfigured copy with the
+ * {@code with*} methods. Treat instances as immutable. The deprecated setters change a
+ * generator that other threads or a {@code FastNoiseLite} may be sampling.
  */
 public class CellularNoiseGen implements NoiseGenerator {
 
+    // Not final only because the deprecated setters still write them; remove with the setters.
     private CellularDistanceFunction distanceFunction;
     private CellularReturnType returnType;
     private float jitterModifier;
@@ -46,14 +51,56 @@ public class CellularNoiseGen implements NoiseGenerator {
         this.jitterModifier = jitterModifier;
     }
 
+    public CellularDistanceFunction getDistanceFunction() {
+        return distanceFunction;
+    }
+
+    public CellularReturnType getReturnType() {
+        return returnType;
+    }
+
+    public float getJitterModifier() {
+        return jitterModifier;
+    }
+
+    /** Returns a copy of this generator that uses {@code distanceFunction}. */
+    public CellularNoiseGen withDistanceFunction(CellularDistanceFunction distanceFunction) {
+        return new CellularNoiseGen(distanceFunction, returnType, jitterModifier);
+    }
+
+    /** Returns a copy of this generator that uses {@code returnType}. */
+    public CellularNoiseGen withReturnType(CellularReturnType returnType) {
+        return new CellularNoiseGen(distanceFunction, returnType, jitterModifier);
+    }
+
+    /** Returns a copy of this generator that uses {@code jitterModifier}. */
+    public CellularNoiseGen withJitterModifier(float jitterModifier) {
+        return new CellularNoiseGen(distanceFunction, returnType, jitterModifier);
+    }
+
+    /**
+     * @deprecated Mutates a generator that may be in use. Use
+     *             {@link #withDistanceFunction(CellularDistanceFunction)} for a reconfigured copy.
+     */
+    @Deprecated(since = "1.3.0", forRemoval = true)
     public void setDistanceFunction(CellularDistanceFunction distanceFunction) {
         this.distanceFunction = distanceFunction;
     }
 
+    /**
+     * @deprecated Mutates a generator that may be in use. Use
+     *             {@link #withReturnType(CellularReturnType)} for a reconfigured copy.
+     */
+    @Deprecated(since = "1.3.0", forRemoval = true)
     public void setReturnType(CellularReturnType returnType) {
         this.returnType = returnType;
     }
 
+    /**
+     * @deprecated Mutates a generator that may be in use. Use
+     *             {@link #withJitterModifier(float)} for a reconfigured copy.
+     */
+    @Deprecated(since = "1.3.0", forRemoval = true)
     public void setJitterModifier(float jitterModifier) {
         this.jitterModifier = jitterModifier;
     }

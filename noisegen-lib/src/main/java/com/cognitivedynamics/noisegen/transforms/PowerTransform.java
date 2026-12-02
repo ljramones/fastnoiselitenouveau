@@ -30,7 +30,8 @@ public class PowerTransform implements NoiseTransform {
     /**
      * Create a power transform with signed output (back to [-1, 1]).
      *
-     * @param exponent The power exponent (1.0 = no change)
+     * @param exponent The power exponent (1.0 = no change); must be finite and positive
+     * @throws IllegalArgumentException if {@code exponent} is not finite and positive
      */
     public PowerTransform(float exponent) {
         this(exponent, true);
@@ -39,10 +40,17 @@ public class PowerTransform implements NoiseTransform {
     /**
      * Create a power transform.
      *
-     * @param exponent         The power exponent (1.0 = no change)
+     * <p>The exponent must be positive: the input -1 normalizes to 0, and a zero or
+     * negative power of 0 is undefined or infinite.
+     *
+     * @param exponent         The power exponent (1.0 = no change); must be finite and positive
      * @param keepSignedRange If true, output is in [-1, 1]; if false, output is in [0, 1]
+     * @throws IllegalArgumentException if {@code exponent} is not finite and positive
      */
     public PowerTransform(float exponent, boolean keepSignedRange) {
+        if (!(exponent > 0 && Float.isFinite(exponent))) {
+            throw new IllegalArgumentException("Exponent must be finite and positive: " + exponent);
+        }
         this.exponent = exponent;
         this.keepSignedRange = keepSignedRange;
     }

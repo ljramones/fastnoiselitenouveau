@@ -45,6 +45,13 @@ import com.cognitivedynamics.noisegen.warp.DomainWarpProcessor;
  * noise.SetFractalOctaves(4);
  * float value = noise.GetNoise(x, y, z);
  * }</pre>
+ *
+ * <h2>Coordinate range</h2>
+ * Sampling methods multiply each coordinate by the frequency before lattice lookup. Unlike
+ * upstream, which returns undefined values in this case, they throw
+ * {@link IllegalArgumentException} when a scaled coordinate is NaN, infinite, or outside the
+ * signed 64-bit cell range ({@code |coordinate × frequency| ≥ 2^63}, about 9.2e18). Lattice
+ * lookups for later fractal octaves, after lacunarity scaling, are checked the same way.
  */
 public class FastNoiseLite {
 
@@ -123,7 +130,8 @@ public class FastNoiseLite {
     private static final NoiseGenerator VALUE = new ValueNoiseGen(false);
     private static final NoiseGenerator VALUE_CUBIC = new ValueNoiseGen(true);
     private static final NoiseGenerator SIMPLEX_4D = new Simplex4DNoiseGen();
-    private final CellularNoiseGen cellularGen = new CellularNoiseGen(config.getCellularDistanceFunction(),
+    // Replaced, never mutated, when a cellular setting changes.
+    private CellularNoiseGen cellularGen = new CellularNoiseGen(config.getCellularDistanceFunction(),
             config.getCellularReturnType(), config.getCellularJitterModifier());
     private NoiseGenerator generator = SIMPLEX;
     private FractalProcessor fractal = new FractalProcessor(config, generator);
@@ -183,7 +191,11 @@ public class FastNoiseLite {
      */
     public void SetNoiseType(NoiseType noiseType) {
         config.setNoiseType(toInternal(noiseType));
-        generator = switch (noiseType) {
+        selectGenerator();
+    }
+
+    private void selectGenerator() {
+        generator = switch (config.getNoiseType()) {
             case OpenSimplex2 -> SIMPLEX;
             case OpenSimplex2S -> SIMPLEX_SMOOTH;
             case Cellular -> cellularGen;
@@ -268,7 +280,8 @@ public class FastNoiseLite {
      */
     public void SetCellularDistanceFunction(CellularDistanceFunction cellularDistanceFunction) {
         config.setCellularDistanceFunction(toInternal(cellularDistanceFunction));
-        cellularGen.setDistanceFunction(toInternal(cellularDistanceFunction));
+        cellularGen = cellularGen.withDistanceFunction(toInternal(cellularDistanceFunction));
+        selectGenerator();
     }
 
     /**
@@ -277,7 +290,8 @@ public class FastNoiseLite {
      */
     public void SetCellularReturnType(CellularReturnType cellularReturnType) {
         config.setCellularReturnType(toInternal(cellularReturnType));
-        cellularGen.setReturnType(toInternal(cellularReturnType));
+        cellularGen = cellularGen.withReturnType(toInternal(cellularReturnType));
+        selectGenerator();
     }
 
     /**
@@ -287,7 +301,8 @@ public class FastNoiseLite {
      */
     public void SetCellularJitter(float cellularJitter) {
         config.setCellularJitterModifier(cellularJitter);
-        cellularGen.setJitterModifier(cellularJitter);
+        cellularGen = cellularGen.withJitterModifier(cellularJitter);
+        selectGenerator();
     }
 
     /**
@@ -311,23 +326,34 @@ public class FastNoiseLite {
     /**
      * 2D noise at given position using current settings
      * @return Noise output bounded between -1...1
+     * @throws IllegalArgumentException if a coordinate times the frequency is NaN, infinite,
+     *         or outside the signed 64-bit cell range (see "Coordinate range" above)
      */
     public float GetNoise(float x, float y) {
         return getNoiseWithSeed(config.getSeed(), x, y);
     }
 
-    /** Samples world coordinates with an explicit seed and the current settings. */
+    /**
+     * Samples world coordinates with an explicit seed and the current settings.
+     * @throws IllegalArgumentException if a scaled coordinate is out of range (see "Coordinate range")
+     */
     public float getNoiseWithSeed(int seed, double x, double y) {
         return sample2D(seed, config.getOctaves(), config.getFrequency(), x, y);
     }
 
-    /** Samples world coordinates using an octave count local to this call. */
+    /**
+     * Samples world coordinates using an octave count local to this call.
+     * @throws IllegalArgumentException if {@code octaves < 1} or a scaled coordinate is out of range
+     */
     public float getNoiseWithOctaves(int octaves, double x, double y) {
         if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
         return sample2D(config.getSeed(), octaves, config.getFrequency(), x, y);
     }
 
-    /** Sample the configured field with a caller-supplied frequency in world units. */
+    /**
+     * Sample the configured field with a caller-supplied frequency in world units.
+     * @throws IllegalArgumentException if a scaled coordinate is out of range (see "Coordinate range")
+     */
     public float getNoiseAtFrequency(int seed, double frequency, double x, double y) {
         return sample2D(seed, config.getOctaves(), frequency, x, y);
     }
@@ -335,6 +361,8 @@ public class FastNoiseLite {
     private float sample2D(int seed, int octaves, double frequency, double x, double y) {
         x *= frequency;
         y *= frequency;
+        NoiseUtils.checkCellRange(x);
+        NoiseUtils.checkCellRange(y);
 
         NoiseTypes.NoiseType noiseType = config.getNoiseType();
         switch (noiseType) {
@@ -360,23 +388,34 @@ public class FastNoiseLite {
     /**
      * 3D noise at given position using current settings
      * @return Noise output bounded between -1...1
+     * @throws IllegalArgumentException if a coordinate times the frequency is NaN, infinite,
+     *         or outside the signed 64-bit cell range (see "Coordinate range" above)
      */
     public float GetNoise(float x, float y, float z) {
         return getNoiseWithSeed(config.getSeed(), x, y, z);
     }
 
-    /** Samples world coordinates with an explicit seed and the current settings. */
+    /**
+     * Samples world coordinates with an explicit seed and the current settings.
+     * @throws IllegalArgumentException if a scaled coordinate is out of range (see "Coordinate range")
+     */
     public float getNoiseWithSeed(int seed, double x, double y, double z) {
         return sample3D(seed, config.getOctaves(), config.getFrequency(), x, y, z);
     }
 
-    /** Samples world coordinates using an octave count local to this call. */
+    /**
+     * Samples world coordinates using an octave count local to this call.
+     * @throws IllegalArgumentException if {@code octaves < 1} or a scaled coordinate is out of range
+     */
     public float getNoiseWithOctaves(int octaves, double x, double y, double z) {
         if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
         return sample3D(config.getSeed(), octaves, config.getFrequency(), x, y, z);
     }
 
-    /** Sample the configured field with a caller-supplied frequency in world units. */
+    /**
+     * Sample the configured field with a caller-supplied frequency in world units.
+     * @throws IllegalArgumentException if a scaled coordinate is out of range (see "Coordinate range")
+     */
     public float getNoiseAtFrequency(int seed, double frequency, double x, double y, double z) {
         return sample3D(seed, config.getOctaves(), frequency, x, y, z);
     }
@@ -385,6 +424,10 @@ public class FastNoiseLite {
         x *= frequency;
         y *= frequency;
         z *= frequency;
+        // Check before the 3D rotation, which can map an out-of-range input back inside the range.
+        NoiseUtils.checkCellRange(x);
+        NoiseUtils.checkCellRange(y);
+        NoiseUtils.checkCellRange(z);
 
         TransformType3D transformType3D = config.getTransformType3D();
         switch (transformType3D) {
@@ -437,23 +480,34 @@ public class FastNoiseLite {
      * @param z Z coordinate
      * @param w W coordinate (typically time or animation parameter)
      * @return Noise output bounded between -1...1
+     * @throws IllegalArgumentException if a coordinate times the frequency is NaN, infinite,
+     *         or outside the signed 64-bit cell range (see "Coordinate range" above)
      */
     public float GetNoise(float x, float y, float z, float w) {
         return getNoiseWithSeed(config.getSeed(), x, y, z, w);
     }
 
-    /** Samples world coordinates with an explicit seed and the current settings. */
+    /**
+     * Samples world coordinates with an explicit seed and the current settings.
+     * @throws IllegalArgumentException if a scaled coordinate is out of range (see "Coordinate range")
+     */
     public float getNoiseWithSeed(int seed, double x, double y, double z, double w) {
         return sample4D(seed, config.getOctaves(), config.getFrequency(), x, y, z, w);
     }
 
-    /** Samples world coordinates using an octave count local to this call. */
+    /**
+     * Samples world coordinates using an octave count local to this call.
+     * @throws IllegalArgumentException if {@code octaves < 1} or a scaled coordinate is out of range
+     */
     public float getNoiseWithOctaves(int octaves, double x, double y, double z, double w) {
         if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
         return sample4D(config.getSeed(), octaves, config.getFrequency(), x, y, z, w);
     }
 
-    /** Sample the configured field with a caller-supplied frequency in world units. */
+    /**
+     * Sample the configured field with a caller-supplied frequency in world units.
+     * @throws IllegalArgumentException if a scaled coordinate is out of range (see "Coordinate range")
+     */
     public float getNoiseAtFrequency(int seed, double frequency, double x, double y, double z, double w) {
         return sample4D(seed, config.getOctaves(), frequency, x, y, z, w);
     }
@@ -463,6 +517,10 @@ public class FastNoiseLite {
         y *= frequency;
         z *= frequency;
         w *= frequency;
+        NoiseUtils.checkCellRange(x);
+        NoiseUtils.checkCellRange(y);
+        NoiseUtils.checkCellRange(z);
+        NoiseUtils.checkCellRange(w);
 
         NoiseTypes.FractalType type = config.getFractalType();
         return switch (type) {
@@ -519,6 +577,39 @@ public class FastNoiseLite {
             default:
                 warpProcessor.domainWarpSingle(coord);
                 break;
+        }
+    }
+
+    /**
+     * [EXT] Double-precision 2D domain warp using current domain warp settings.
+     *
+     * <p>A float {@link com.cognitivedynamics.noisegen.Vector2} quantizes the warp displacement
+     * from roughly 1e7 and drops it once its spacing exceeds the warp amplitude. This overload
+     * keeps the coordinates in double precision. Sample the result with a double
+     * method:
+     * <pre>{@code
+     * Vector2d coord = new Vector2d(x, y);
+     * noise.DomainWarp(coord);
+     * float value = noise.getNoiseWithSeed(noise.GetSeed(), coord.x, coord.y);
+     * }</pre>
+     */
+    public void DomainWarp(Vector2d coord) {
+        switch (config.getFractalType()) {
+            case DomainWarpProgressive -> warpProcessor.domainWarpFractalProgressive(coord);
+            case DomainWarpIndependent -> warpProcessor.domainWarpFractalIndependent(coord);
+            default -> warpProcessor.domainWarpSingle(coord);
+        }
+    }
+
+    /**
+     * [EXT] Double-precision 3D domain warp using current domain warp settings.
+     * See {@link #DomainWarp(Vector2d)}.
+     */
+    public void DomainWarp(Vector3d coord) {
+        switch (config.getFractalType()) {
+            case DomainWarpProgressive -> warpProcessor.domainWarpFractalProgressive(coord);
+            case DomainWarpIndependent -> warpProcessor.domainWarpFractalIndependent(coord);
+            default -> warpProcessor.domainWarpSingle(coord);
         }
     }
 

@@ -31,8 +31,11 @@ public final class RenderWorker implements AutoCloseable {
             current = null;
             try {
                 display.accept(task.getValue());
-            } catch (RuntimeException e) {
-                failure.accept(e);
+            } catch (Throwable t) {
+                // Report every failure so the UI leaves its busy state, including Errors such as
+                // OutOfMemoryError from allocating the frame. Fatal VM errors still propagate.
+                failure.accept(t);
+                if (t instanceof VirtualMachineError fatal) throw fatal;
             }
         });
         task.setOnFailed(event -> {

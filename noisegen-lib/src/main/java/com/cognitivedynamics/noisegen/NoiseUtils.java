@@ -80,7 +80,8 @@ public final class NoiseUtils {
         return (long) Math.floor(coordinate);
     }
 
-    private static void checkCellRange(double coordinate) {
+    /** Reject a lattice-space coordinate that is NaN, infinite, or outside the signed 64-bit cell range. */
+    static void checkCellRange(double coordinate) {
         if (!(coordinate >= -0x1p63 && coordinate < 0x1p63)) {
             throw new IllegalArgumentException("Cell coordinate outside the signed 64-bit range: " + coordinate);
         }

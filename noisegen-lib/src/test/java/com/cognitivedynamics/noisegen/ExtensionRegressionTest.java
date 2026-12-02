@@ -2,6 +2,7 @@ package com.cognitivedynamics.noisegen;
 
 import com.cognitivedynamics.noisegen.derivatives.NoiseDerivatives;
 import com.cognitivedynamics.noisegen.derivatives.SimplexDerivatives;
+import com.cognitivedynamics.noisegen.generators.CellularNoiseGen;
 import com.cognitivedynamics.noisegen.generators.Simplex4DNoiseGen;
 import com.cognitivedynamics.noisegen.generators.WaveletNoiseGen;
 import com.cognitivedynamics.noisegen.graph.NoiseGraph;
@@ -232,5 +233,91 @@ class ExtensionRegressionTest {
         for (int i = 0; i < 50; i++) {
             assertTrue(Math.abs(dense.getNoise(i * .17, i * .32, i * .25)) <= 1);
         }
+    }
+
+    @Test
+    void powerTransformRejectsExponentsWithoutAFiniteValueAtMinusOne() {
+        for (float exponent : new float[] {0f, -1f, Float.NaN, Float.POSITIVE_INFINITY}) {
+            assertThrows(IllegalArgumentException.class, () -> new PowerTransform(exponent));
+            assertThrows(IllegalArgumentException.class, () -> new PowerTransform(exponent, false));
+        }
+        assertEquals(-1f, new PowerTransform(.25f).apply(-1f));
+    }
+
+    // 9.3e20 at the default frequency 0.01 scales to 9.3e18, just past 2^63.
+    @ParameterizedTest
+    @EnumSource(FastNoiseLite.NoiseType.class)
+    void outOfRangeCoordinatesThrowForEveryNoiseTypeAndDimension(FastNoiseLite.NoiseType type) {
+        for (var rotation : FastNoiseLite.RotationType3D.values()) {
+            var noise = new FastNoiseLite(1337);
+            noise.SetNoiseType(type);
+            noise.SetRotationType3D(rotation);
+            for (float bad : new float[] {Float.NaN, Float.NEGATIVE_INFINITY, 9.3e20f, -9.3e20f}) {
+                assertThrows(IllegalArgumentException.class, () -> noise.GetNoise(bad, .37f));
+                assertThrows(IllegalArgumentException.class, () -> noise.GetNoise(bad, .37f, .11f));
+                assertThrows(IllegalArgumentException.class, () -> noise.GetNoise(.37f, .11f, bad));
+                assertThrows(IllegalArgumentException.class, () -> noise.GetNoise(bad, .37f, .11f, .2f));
+            }
+            assertTrue(Float.isFinite(noise.GetNoise(1e17f, .37f, .11f)));
+        }
+    }
+
+    @Test
+    void curlIsNotSpikedByOpenSimplex2LatticeSteps() {
+        // The inherited 3D OpenSimplex2 kernel steps by about 1e-3 at z = 575 for this seed.
+        var turbulence = new TurbulenceNoise(new FastNoiseLite(1337));
+        float[] atStep = turbulence.curl3D(775f, 425f, 575f);
+        float[] nearby = turbulence.curl3D(775f, 425f, 575.25f);
+        assertArrayEquals(nearby, atStep, .01f);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"None,OpenSimplex2", "None,BasicGrid", "DomainWarpProgressive,OpenSimplex2Reduced",
+                "DomainWarpIndependent,BasicGrid"})
+    void doubleDomainWarpMatchesFloatNearOriginAndKeepsDisplacementFarAway(
+            FastNoiseLite.FractalType fractal, FastNoiseLite.DomainWarpType type) {
+        field.SetFractalType(fractal);
+        field.SetDomainWarpType(type);
+        field.SetDomainWarpAmp(30);
+        var plane = new Vector2(13.375f, -21.75f);
+        var planeD = new Vector2d(13.375, -21.75);
+        var volume = new Vector3(13.375f, -21.75f, 4.125f);
+        var volumeD = new Vector3d(13.375, -21.75, 4.125);
+        field.DomainWarp(plane);
+        field.DomainWarp(planeD);
+        field.DomainWarp(volume);
+        field.DomainWarp(volumeD);
+        assertEquals(plane.x, planeD.x, 1e-4);
+        assertEquals(plane.y, planeD.y, 1e-4);
+        assertEquals(volume.z, volumeD.z, 1e-4);
+
+        // A float cannot store a displacement of at most 30 at 1e11, so the float path leaves x unchanged.
+        double far = 1e11;
+        var farD = new Vector2d(far, 123.4);
+        var nearbyD = new Vector2d(far + .01, 123.4);
+        field.DomainWarp(farD);
+        field.DomainWarp(nearbyD);
+        double dx = farD.x - far;
+        assertTrue(dx != 0 && Math.abs(dx) <= 30, "displacement " + dx);
+        assertEquals(dx, nearbyD.x - (far + .01), .05);
+    }
+
+    @Test
+    void cellularCopiesLeaveTheOriginalAndFacadeGeneratorsUnchanged() {
+        var original = new CellularNoiseGen(NoiseTypes.CellularDistanceFunction.EuclideanSq,
+                NoiseTypes.CellularReturnType.Distance, 1f);
+        float before = original.single2D(7, 3.3, 4.4);
+        var copy = original.withDistanceFunction(NoiseTypes.CellularDistanceFunction.Manhattan)
+                .withReturnType(NoiseTypes.CellularReturnType.CellValue).withJitterModifier(.5f);
+        assertEquals(before, original.single2D(7, 3.3, 4.4));
+        assertEquals(NoiseTypes.CellularDistanceFunction.EuclideanSq, original.getDistanceFunction());
+        assertEquals(.5f, copy.getJitterModifier());
+
+        field.SetNoiseType(FastNoiseLite.NoiseType.Cellular);
+        field.SetFrequency(1);
+        field.SetCellularDistanceFunction(FastNoiseLite.CellularDistanceFunction.Manhattan);
+        field.SetCellularReturnType(FastNoiseLite.CellularReturnType.CellValue);
+        field.SetCellularJitter(.5f);
+        assertEquals(copy.single2D(1337, 3.3, 4.4), field.getNoiseWithSeed(1337, 3.3, 4.4), 1e-6f);
     }
 }

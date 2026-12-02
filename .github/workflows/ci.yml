@@ -33,7 +33,7 @@ jobs:
           main_jar=$(find noisegen-lib/target -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar')
           cp "$main_jar" "$work/renamed.jar"
           cd "$work"
-          echo 'module consumer { requires fastnoiselitenouveau; }' > module-info.java
+          echo 'module consumer { requires com.cognitivedynamics.noisegen; }' > module-info.java
           cat > Consumer.java <<'JAVA'
           package example;
           import com.cognitivedynamics.noisegen.FastNoiseLite;

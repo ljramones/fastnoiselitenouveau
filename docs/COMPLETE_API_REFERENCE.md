@@ -62,6 +62,8 @@ float GetNoise(float x, float y, float z, float w)  // 4D noise [EXT]
 // Domain warping (modifies coordinates in place)
 void DomainWarp(Vector2 coord)   // 2D warp
 void DomainWarp(Vector3 coord)   // 3D warp
+void DomainWarp(Vector2d coord)  // [EXT] 2D warp in double precision (large coordinates)
+void DomainWarp(Vector3d coord)  // [EXT] 3D warp in double precision (large coordinates)
 ```
 
 ### Configuration Methods

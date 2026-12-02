@@ -1,5 +1,5 @@
 /** Procedural noise generation and composition. */
-module fastnoiselitenouveau {
+module com.cognitivedynamics.noisegen {
     exports com.cognitivedynamics.noisegen;
     exports com.cognitivedynamics.noisegen.derivatives;
     exports com.cognitivedynamics.noisegen.generators;

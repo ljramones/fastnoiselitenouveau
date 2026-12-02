@@ -54,7 +54,7 @@ class CellularNoiseGenTest {
         @EnumSource(CellularDistanceFunction.class)
         @DisplayName("all distance functions should produce valid 2D output")
         void allDistanceFunctionsShouldProduceValid2DOutput(CellularDistanceFunction distFunc) {
-            cellularGen.setDistanceFunction(distFunc);
+            cellularGen = cellularGen.withDistanceFunction(distFunc);
 
             for (int x = -50; x <= 50; x += 10) {
                 for (int y = -50; y <= 50; y += 10) {
@@ -69,7 +69,7 @@ class CellularNoiseGenTest {
         @EnumSource(CellularDistanceFunction.class)
         @DisplayName("all distance functions should produce valid 3D output")
         void allDistanceFunctionsShouldProduceValid3DOutput(CellularDistanceFunction distFunc) {
-            cellularGen.setDistanceFunction(distFunc);
+            cellularGen = cellularGen.withDistanceFunction(distFunc);
 
             for (int x = -25; x <= 25; x += 10) {
                 for (int y = -25; y <= 25; y += 10) {
@@ -88,12 +88,12 @@ class CellularNoiseGenTest {
             float[] euclidean = new float[100];
             float[] manhattan = new float[100];
 
-            cellularGen.setDistanceFunction(CellularDistanceFunction.Euclidean);
+            cellularGen = cellularGen.withDistanceFunction(CellularDistanceFunction.Euclidean);
             for (int i = 0; i < 100; i++) {
                 euclidean[i] = cellularGen.single2D(1337, i * 0.1f, i * 0.15f);
             }
 
-            cellularGen.setDistanceFunction(CellularDistanceFunction.Manhattan);
+            cellularGen = cellularGen.withDistanceFunction(CellularDistanceFunction.Manhattan);
             for (int i = 0; i < 100; i++) {
                 manhattan[i] = cellularGen.single2D(1337, i * 0.1f, i * 0.15f);
             }
@@ -118,7 +118,7 @@ class CellularNoiseGenTest {
         @EnumSource(CellularReturnType.class)
         @DisplayName("all return types should produce valid 2D output")
         void allReturnTypesShouldProduceValid2DOutput(CellularReturnType returnType) {
-            cellularGen.setReturnType(returnType);
+            cellularGen = cellularGen.withReturnType(returnType);
 
             for (int x = -50; x <= 50; x += 10) {
                 for (int y = -50; y <= 50; y += 10) {
@@ -133,7 +133,7 @@ class CellularNoiseGenTest {
         @EnumSource(CellularReturnType.class)
         @DisplayName("all return types should produce valid 3D output")
         void allReturnTypesShouldProduceValid3DOutput(CellularReturnType returnType) {
-            cellularGen.setReturnType(returnType);
+            cellularGen = cellularGen.withReturnType(returnType);
 
             for (int x = -25; x <= 25; x += 10) {
                 for (int y = -25; y <= 25; y += 10) {
@@ -149,7 +149,7 @@ class CellularNoiseGenTest {
         @Test
         @DisplayName("CellValue return type should produce cell-like patterns")
         void cellValueReturnTypeShouldProduceCellLikePatterns() {
-            cellularGen.setReturnType(CellularReturnType.CellValue);
+            cellularGen = cellularGen.withReturnType(CellularReturnType.CellValue);
 
             // Cells should have constant value within each cell
             // Points close together should often have the same value
@@ -171,7 +171,7 @@ class CellularNoiseGenTest {
         @Test
         @DisplayName("Distance return type should produce gradient patterns")
         void distanceReturnTypeShouldProduceGradientPatterns() {
-            cellularGen.setReturnType(CellularReturnType.Distance);
+            cellularGen = cellularGen.withReturnType(CellularReturnType.Distance);
 
             // Distance should increase from cell centers
             int nonZeroCount = 0;
@@ -200,12 +200,12 @@ class CellularNoiseGenTest {
             float[] lowJitter = new float[100];
             float[] highJitter = new float[100];
 
-            cellularGen.setJitterModifier(0.1f);
+            cellularGen = cellularGen.withJitterModifier(0.1f);
             for (int i = 0; i < 100; i++) {
                 lowJitter[i] = cellularGen.single2D(1337, i * 0.1f, i * 0.15f);
             }
 
-            cellularGen.setJitterModifier(1.0f);
+            cellularGen = cellularGen.withJitterModifier(1.0f);
             for (int i = 0; i < 100; i++) {
                 highJitter[i] = cellularGen.single2D(1337, i * 0.1f, i * 0.15f);
             }
@@ -224,8 +224,8 @@ class CellularNoiseGenTest {
         @Test
         @DisplayName("zero jitter should produce regular grid-like pattern")
         void zeroJitterShouldProduceRegularPattern() {
-            cellularGen.setJitterModifier(0.0f);
-            cellularGen.setReturnType(CellularReturnType.Distance);
+            cellularGen = cellularGen.withJitterModifier(0.0f);
+            cellularGen = cellularGen.withReturnType(CellularReturnType.Distance);
 
             // With zero jitter, cells are arranged in a regular grid
             float value = cellularGen.single2D(1337, 0.5f, 0.5f);
