@@ -177,6 +177,60 @@ public class FastNoiseLite {
         return config.getFrequency();
     }
 
+    // [EXT] Getters for every setting, so a configuration can be inspected, copied or saved.
+
+    public NoiseType GetNoiseType() {
+        return NoiseType.values()[config.getNoiseType().ordinal()];
+    }
+
+    public RotationType3D GetRotationType3D() {
+        return RotationType3D.values()[config.getRotationType3D().ordinal()];
+    }
+
+    public FractalType GetFractalType() {
+        return FractalType.values()[config.getFractalType().ordinal()];
+    }
+
+    public int GetFractalOctaves() {
+        return config.getOctaves();
+    }
+
+    public float GetFractalLacunarity() {
+        return config.getLacunarity();
+    }
+
+    public float GetFractalGain() {
+        return config.getGain();
+    }
+
+    public float GetFractalWeightedStrength() {
+        return config.getWeightedStrength();
+    }
+
+    public float GetFractalPingPongStrength() {
+        return config.getPingPongStrength();
+    }
+
+    public CellularDistanceFunction GetCellularDistanceFunction() {
+        return CellularDistanceFunction.values()[config.getCellularDistanceFunction().ordinal()];
+    }
+
+    public CellularReturnType GetCellularReturnType() {
+        return CellularReturnType.values()[config.getCellularReturnType().ordinal()];
+    }
+
+    public float GetCellularJitter() {
+        return config.getCellularJitterModifier();
+    }
+
+    public DomainWarpType GetDomainWarpType() {
+        return DomainWarpType.values()[config.getDomainWarpType().ordinal()];
+    }
+
+    public float GetDomainWarpAmp() {
+        return config.getDomainWarpAmp();
+    }
+
     /**
      * Sets frequency for all noise types
      * Default: 0.01
