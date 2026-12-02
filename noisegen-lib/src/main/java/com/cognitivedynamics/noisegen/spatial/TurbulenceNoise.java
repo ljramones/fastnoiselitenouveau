@@ -1,8 +1,9 @@
 package com.cognitivedynamics.noisegen.spatial;
 
 import com.cognitivedynamics.noisegen.FastNoiseLite;
+import com.cognitivedynamics.noisegen.internal.BulkChecks;
 
-import static com.cognitivedynamics.noisegen.NoiseUtils.centralDifference;
+import java.util.Objects;
 
 /**
  * Advanced turbulence and curl noise utilities.
@@ -28,6 +29,11 @@ import static com.cognitivedynamics.noisegen.NoiseUtils.centralDifference;
  * // Curl noise for fluid-like motion
  * float[] curl2D = turbulence.curl2D(x, y);
  * float[] curl3D = turbulence.curl3D(x, y, z);
+ *
+ * // [EXT] The same without allocating, and a whole velocity grid (interleaved x, y, z)
+ * float[] velocity = new float[3 * 32 * 32 * 32];
+ * turbulence.curl3D(x, y, z, velocity, 0);
+ * turbulence.fillCurl3D(velocity, 0, 32, 32, 32, 0, 0, 0, 1, 1, 1);
  *
  * // Warped turbulence
  * float warped = turbulence.warpedTurbulence(x, y, 4, 30f);
@@ -164,17 +170,83 @@ public class TurbulenceNoise {
      * @return float[2] containing (curl_x, curl_y)
      */
     public float[] curl2D(float x, float y) {
-        return curl2D(x, y, frequency);
+        float[] curl = new float[2];
+        curl2D(x, y, curl, 0);
+        return curl;
     }
 
-    private float[] curl2D(float x, float y, float sampleFrequency) {
+    /**
+     * [EXT] Zero-allocation 2D curl: writes {@code (curl_x, curl_y)} to {@code out[offset]}
+     * and {@code out[offset + 1]}.
+     *
+     * <p>For float coordinates the result is bit-identical to {@link #curl2D(float, float)};
+     * double coordinates keep sub-float precision at large magnitudes.
+     *
+     * @param x X coordinate
+     * @param y Y coordinate
+     * @param out destination array
+     * @param offset index of the X component
+     * @throws NullPointerException if {@code out} is null
+     * @throws IllegalArgumentException if {@code out} has no room for 2 values at {@code offset}
+     */
+    public void curl2D(double x, double y, float[] out, int offset) {
+        checkOut(out, offset, 2);
         int seed = noise.GetSeed();
-        double h = differenceStep(sampleFrequency);
-        float dndx = centralDifference(x, h, sx -> noise.getNoiseAtFrequency(seed, sampleFrequency, sx, y));
-        float dndy = centralDifference(y, h, sy -> noise.getNoiseAtFrequency(seed, sampleFrequency, x, sy));
+        out[offset] = curl2DX(seed, frequency, x, y);
+        out[offset + 1] = curl2DY(seed, frequency, x, y);
+    }
 
-        // Curl is perpendicular to gradient
-        return new float[] { dndy, -dndx };
+    // The curl of the scalar potential n is (dn/dy, -dn/dx).
+    private float curl2DX(int seed, float sampleFrequency, double x, double y) {
+        return slope2D(seed, sampleFrequency, x, y, 1);
+    }
+
+    private float curl2DY(int seed, float sampleFrequency, double x, double y) {
+        return -slope2D(seed, sampleFrequency, x, y, 0);
+    }
+
+    /**
+     * Central difference of the 2D field along {@code axis} (0 = x, 1 = y), computed as
+     * {@link com.cognitivedynamics.noisegen.NoiseUtils#centralDifference} does but without a lambda.
+     */
+    private float slope2D(int seed, float sampleFrequency, double x, double y, int axis) {
+        double h = differenceStep(sampleFrequency);
+        double coordinate = axis == 0 ? x : y;
+        if (h == 0) return Float.NaN;
+        double step = Math.max(Math.abs(h), Math.ulp(coordinate));
+        double lower = coordinate - step;
+        double upper = coordinate + step;
+        double high = axis == 0
+                ? noise.getNoiseAtFrequency(seed, sampleFrequency, upper, y)
+                : noise.getNoiseAtFrequency(seed, sampleFrequency, x, upper);
+        double low = axis == 0
+                ? noise.getNoiseAtFrequency(seed, sampleFrequency, lower, y)
+                : noise.getNoiseAtFrequency(seed, sampleFrequency, x, lower);
+        return (float) ((high - low) / (upper - lower));
+    }
+
+    /**
+     * Central difference of the 3D field along {@code axis} (0 = x, 1 = y, 2 = z), computed as
+     * {@link com.cognitivedynamics.noisegen.NoiseUtils#centralDifference} does but without a lambda.
+     */
+    private float slope3D(int seed, float sampleFrequency, double x, double y, double z, int axis) {
+        double h = differenceStep(sampleFrequency);
+        double coordinate = axis == 0 ? x : axis == 1 ? y : z;
+        if (h == 0) return Float.NaN;
+        double step = Math.max(Math.abs(h), Math.ulp(coordinate));
+        double lower = coordinate - step;
+        double upper = coordinate + step;
+        double high = sampleAlong(seed, sampleFrequency, x, y, z, axis, upper);
+        double low = sampleAlong(seed, sampleFrequency, x, y, z, axis, lower);
+        return (float) ((high - low) / (upper - lower));
+    }
+
+    private float sampleAlong(int seed, float sampleFrequency, double x, double y, double z, int axis, double value) {
+        return switch (axis) {
+            case 0 -> noise.getNoiseAtFrequency(seed, sampleFrequency, value, y, z);
+            case 1 -> noise.getNoiseAtFrequency(seed, sampleFrequency, x, value, z);
+            default -> noise.getNoiseAtFrequency(seed, sampleFrequency, x, y, value);
+        };
     }
 
     /**
@@ -189,23 +261,45 @@ public class TurbulenceNoise {
      * @return float[3] containing (curl_x, curl_y, curl_z)
      */
     public float[] curl3D(float x, float y, float z) {
-        return curl3D(x, y, z, frequency);
+        float[] curl = new float[3];
+        curl3D(x, y, z, curl, 0);
+        return curl;
     }
 
-    private float[] curl3D(float x, float y, float z, float sampleFrequency) {
-        int seedX = noise.GetSeed();
-        int seedY = seedX + 1000;
-        int seedZ = seedX + 2000;
+    /**
+     * [EXT] Zero-allocation 3D curl: writes {@code (curl_x, curl_y, curl_z)} to
+     * {@code out[offset .. offset + 2]}.
+     *
+     * <p>For float coordinates the result is bit-identical to {@link #curl3D(float, float, float)}.
+     *
+     * @param x X coordinate
+     * @param y Y coordinate
+     * @param z Z coordinate
+     * @param out destination array
+     * @param offset index of the X component
+     * @throws NullPointerException if {@code out} is null
+     * @throws IllegalArgumentException if {@code out} has no room for 3 values at {@code offset}
+     */
+    public void curl3D(double x, double y, double z, float[] out, int offset) {
+        checkOut(out, offset, 3);
+        int seed = noise.GetSeed();
+        out[offset] = curl3DX(seed, frequency, x, y, z);
+        out[offset + 1] = curl3DY(seed, frequency, x, y, z);
+        out[offset + 2] = curl3DZ(seed, frequency, x, y, z);
+    }
 
-        double h = differenceStep(sampleFrequency);
-        float dPxDy = centralDifference(y, h, sy -> noise.getNoiseAtFrequency(seedX, sampleFrequency, x, sy, z));
-        float dPxDz = centralDifference(z, h, sz -> noise.getNoiseAtFrequency(seedX, sampleFrequency, x, y, sz));
-        float dPyDx = centralDifference(x, h, sx -> noise.getNoiseAtFrequency(seedY, sampleFrequency, sx, y, z));
-        float dPyDz = centralDifference(z, h, sz -> noise.getNoiseAtFrequency(seedY, sampleFrequency, x, y, sz));
-        float dPzDx = centralDifference(x, h, sx -> noise.getNoiseAtFrequency(seedZ, sampleFrequency, sx, y, z));
-        float dPzDy = centralDifference(y, h, sy -> noise.getNoiseAtFrequency(seedZ, sampleFrequency, x, sy, z));
+    // The potential has three components (Px, Py, Pz) sampled with seeds seed, seed + 1000
+    // and seed + 2000. The curl is (dPz/dy - dPy/dz, dPx/dz - dPz/dx, dPy/dx - dPx/dy).
+    private float curl3DX(int seed, float sampleFrequency, double x, double y, double z) {
+        return slope3D(seed + 2000, sampleFrequency, x, y, z, 1) - slope3D(seed + 1000, sampleFrequency, x, y, z, 2);
+    }
 
-        return new float[] {dPzDy - dPyDz, dPxDz - dPzDx, dPyDx - dPxDy};
+    private float curl3DY(int seed, float sampleFrequency, double x, double y, double z) {
+        return slope3D(seed, sampleFrequency, x, y, z, 2) - slope3D(seed + 2000, sampleFrequency, x, y, z, 0);
+    }
+
+    private float curl3DZ(int seed, float sampleFrequency, double x, double y, double z) {
+        return slope3D(seed + 1000, sampleFrequency, x, y, z, 0) - slope3D(seed, sampleFrequency, x, y, z, 1);
     }
 
     /**
@@ -217,47 +311,252 @@ public class TurbulenceNoise {
      * @return float[2] containing summed curl vector
      */
     public float[] curlFBm2D(float x, float y, int octaves) {
+        float[] curl = new float[2];
+        curlFBm2D(x, y, octaves, curl, 0);
+        return curl;
+    }
+
+    /**
+     * [EXT] Zero-allocation multi-octave 2D curl: writes the amplitude-weighted average of the
+     * octave curls to {@code out[offset]} and {@code out[offset + 1]}. For float coordinates the
+     * result is bit-identical to {@link #curlFBm2D(float, float, int)}.
+     *
+     * @param x X coordinate
+     * @param y Y coordinate
+     * @param octaves number of octaves, at least 1
+     * @param out destination array
+     * @param offset index of the X component
+     * @throws NullPointerException if {@code out} is null
+     * @throws IllegalArgumentException if {@code octaves < 1} or {@code out} has no room for 2
+     *         values at {@code offset}
+     */
+    public void curlFBm2D(double x, double y, int octaves, float[] out, int offset) {
         if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
+        checkOut(out, offset, 2);
+        int seed = noise.GetSeed();
         float curlX = 0f, curlY = 0f;
         float amp = 1f;
         float freq = frequency;
         float totalAmp = 0f;
 
         for (int i = 0; i < octaves; i++) {
-            float[] c = curl2D(x, y, freq);
-            curlX += c[0] * amp;
-            curlY += c[1] * amp;
+            curlX += curl2DX(seed, freq, x, y) * amp;
+            curlY += curl2DY(seed, freq, x, y) * amp;
             totalAmp += amp;
 
             freq *= lacunarity;
             amp *= persistence;
         }
 
-        return new float[] { curlX / totalAmp, curlY / totalAmp };
+        out[offset] = curlX / totalAmp;
+        out[offset + 1] = curlY / totalAmp;
     }
 
     /**
      * Multi-octave 3D curl noise.
      */
     public float[] curlFBm3D(float x, float y, float z, int octaves) {
+        float[] curl = new float[3];
+        curlFBm3D(x, y, z, octaves, curl, 0);
+        return curl;
+    }
+
+    /**
+     * [EXT] Zero-allocation multi-octave 3D curl: writes the amplitude-weighted average of the
+     * octave curls to {@code out[offset .. offset + 2]}. For float coordinates the result is
+     * bit-identical to {@link #curlFBm3D(float, float, float, int)}.
+     *
+     * @param x X coordinate
+     * @param y Y coordinate
+     * @param z Z coordinate
+     * @param octaves number of octaves, at least 1
+     * @param out destination array
+     * @param offset index of the X component
+     * @throws NullPointerException if {@code out} is null
+     * @throws IllegalArgumentException if {@code octaves < 1} or {@code out} has no room for 3
+     *         values at {@code offset}
+     */
+    public void curlFBm3D(double x, double y, double z, int octaves, float[] out, int offset) {
         if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
+        checkOut(out, offset, 3);
+        int seed = noise.GetSeed();
         float curlX = 0f, curlY = 0f, curlZ = 0f;
         float amp = 1f;
         float freq = frequency;
         float totalAmp = 0f;
 
         for (int i = 0; i < octaves; i++) {
-            float[] c = curl3D(x, y, z, freq);
-            curlX += c[0] * amp;
-            curlY += c[1] * amp;
-            curlZ += c[2] * amp;
+            curlX += curl3DX(seed, freq, x, y, z) * amp;
+            curlY += curl3DY(seed, freq, x, y, z) * amp;
+            curlZ += curl3DZ(seed, freq, x, y, z) * amp;
             totalAmp += amp;
 
             freq *= lacunarity;
             amp *= persistence;
         }
 
-        return new float[] { curlX / totalAmp, curlY / totalAmp, curlZ / totalAmp };
+        out[offset] = curlX / totalAmp;
+        out[offset + 1] = curlY / totalAmp;
+        out[offset + 2] = curlZ / totalAmp;
+    }
+
+    // ==================== Bulk Curl Fields ====================
+
+    /**
+     * [EXT] Fills a 2D grid of curl vectors, interleaved as {@code x, y} pairs, without
+     * allocating.
+     *
+     * <p>Sample {@code (i, j)} occupies {@code dest[offset + 2 * (j * width + i)]} and the next
+     * index, and equals {@link #curl2D(double, double, float[], int)} at
+     * {@code (startX + i * stepX, startY + j * stepY)}.
+     *
+     * @param dest destination array
+     * @param offset index of the first component
+     * @param width samples along X
+     * @param height samples along Y
+     * @param startX X coordinate of the first column
+     * @param startY Y coordinate of the first row
+     * @param stepX X distance between columns
+     * @param stepY Y distance between rows
+     * @throws NullPointerException if {@code dest} is null
+     * @throws IllegalArgumentException if a size or {@code offset} is negative, the value
+     *         count overflows {@code int}, {@code dest} is too short, or a start or step is
+     *         not finite
+     */
+    public void fillCurl2D(float[] dest, int offset, int width, int height,
+                           double startX, double startY, double stepX, double stepY) {
+        fillCurlGrid2D(dest, offset, width, height, startX, startY, stepX, stepY, 0);
+    }
+
+    /**
+     * [EXT] Fills a 2D grid of multi-octave curl vectors, interleaved as {@code x, y} pairs,
+     * with the layout of {@link #fillCurl2D}. Each pair equals
+     * {@link #curlFBm2D(double, double, int, float[], int)} at the sample coordinates.
+     *
+     * @param dest destination array
+     * @param offset index of the first component
+     * @param width samples along X
+     * @param height samples along Y
+     * @param startX X coordinate of the first column
+     * @param startY Y coordinate of the first row
+     * @param stepX X distance between columns
+     * @param stepY Y distance between rows
+     * @param octaves number of octaves, at least 1
+     * @throws NullPointerException if {@code dest} is null
+     * @throws IllegalArgumentException as for {@link #fillCurl2D}, or if {@code octaves < 1}
+     */
+    public void fillCurlFBm2D(float[] dest, int offset, int width, int height,
+                              double startX, double startY, double stepX, double stepY, int octaves) {
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
+        fillCurlGrid2D(dest, offset, width, height, startX, startY, stepX, stepY, octaves);
+    }
+
+    private void fillCurlGrid2D(float[] dest, int offset, int width, int height,
+                                double startX, double startY, double stepX, double stepY, int octaves) {
+        BulkChecks.grid(dest, offset, 2, width, height, 1);
+        BulkChecks.finite(startX, "startX");
+        BulkChecks.finite(startY, "startY");
+        BulkChecks.finite(stepX, "stepX");
+        BulkChecks.finite(stepY, "stepY");
+        int pos = offset;
+        for (int j = 0; j < height; j++) {
+            double y = startY + j * stepY;
+            for (int i = 0; i < width; i++, pos += 2) {
+                double x = startX + i * stepX;
+                if (octaves == 0) curl2D(x, y, dest, pos);
+                else curlFBm2D(x, y, octaves, dest, pos);
+            }
+        }
+    }
+
+    /**
+     * [EXT] Fills a 3D grid of curl vectors, interleaved as {@code x, y, z} triples, without
+     * allocating.
+     *
+     * <p>Sample {@code (i, j, k)} occupies the three values from
+     * {@code dest[offset + 3 * ((k * height + j) * width + i)]} and equals
+     * {@link #curl3D(double, double, double, float[], int)} at
+     * {@code (startX + i * stepX, startY + j * stepY, startZ + k * stepZ)}.
+     *
+     * @param dest destination array
+     * @param offset index of the first component
+     * @param width samples along X
+     * @param height samples along Y
+     * @param depth samples along Z
+     * @param startX X coordinate of the first sample
+     * @param startY Y coordinate of the first sample
+     * @param startZ Z coordinate of the first sample
+     * @param stepX X distance between samples
+     * @param stepY Y distance between samples
+     * @param stepZ Z distance between samples
+     * @throws NullPointerException if {@code dest} is null
+     * @throws IllegalArgumentException if a size or {@code offset} is negative, the value
+     *         count overflows {@code int}, {@code dest} is too short, or a start or step is
+     *         not finite
+     */
+    public void fillCurl3D(float[] dest, int offset, int width, int height, int depth,
+                           double startX, double startY, double startZ,
+                           double stepX, double stepY, double stepZ) {
+        fillCurlGrid3D(dest, offset, width, height, depth, startX, startY, startZ, stepX, stepY, stepZ, 0);
+    }
+
+    /**
+     * [EXT] Fills a 3D grid of multi-octave curl vectors, interleaved as {@code x, y, z}
+     * triples, with the layout of {@link #fillCurl3D}. Each triple equals
+     * {@link #curlFBm3D(double, double, double, int, float[], int)} at the sample coordinates.
+     *
+     * @param dest destination array
+     * @param offset index of the first component
+     * @param width samples along X
+     * @param height samples along Y
+     * @param depth samples along Z
+     * @param startX X coordinate of the first sample
+     * @param startY Y coordinate of the first sample
+     * @param startZ Z coordinate of the first sample
+     * @param stepX X distance between samples
+     * @param stepY Y distance between samples
+     * @param stepZ Z distance between samples
+     * @param octaves number of octaves, at least 1
+     * @throws NullPointerException if {@code dest} is null
+     * @throws IllegalArgumentException as for {@link #fillCurl3D}, or if {@code octaves < 1}
+     */
+    public void fillCurlFBm3D(float[] dest, int offset, int width, int height, int depth,
+                              double startX, double startY, double startZ,
+                              double stepX, double stepY, double stepZ, int octaves) {
+        if (octaves < 1) throw new IllegalArgumentException("Octaves must be positive");
+        fillCurlGrid3D(dest, offset, width, height, depth, startX, startY, startZ, stepX, stepY, stepZ, octaves);
+    }
+
+    private void fillCurlGrid3D(float[] dest, int offset, int width, int height, int depth,
+                                double startX, double startY, double startZ,
+                                double stepX, double stepY, double stepZ, int octaves) {
+        BulkChecks.grid(dest, offset, 3, width, height, depth);
+        BulkChecks.finite(startX, "startX");
+        BulkChecks.finite(startY, "startY");
+        BulkChecks.finite(startZ, "startZ");
+        BulkChecks.finite(stepX, "stepX");
+        BulkChecks.finite(stepY, "stepY");
+        BulkChecks.finite(stepZ, "stepZ");
+        int pos = offset;
+        for (int k = 0; k < depth; k++) {
+            double z = startZ + k * stepZ;
+            for (int j = 0; j < height; j++) {
+                double y = startY + j * stepY;
+                for (int i = 0; i < width; i++, pos += 3) {
+                    double x = startX + i * stepX;
+                    if (octaves == 0) curl3D(x, y, z, dest, pos);
+                    else curlFBm3D(x, y, z, octaves, dest, pos);
+                }
+            }
+        }
+    }
+
+    private static void checkOut(float[] out, int offset, int components) {
+        Objects.requireNonNull(out, "out");
+        if (offset < 0 || offset > out.length - components) {
+            throw new IllegalArgumentException("out has length " + out.length + " but needs " + components
+                    + " values from offset " + offset);
+        }
     }
 
     // ==================== Warped Turbulence ====================

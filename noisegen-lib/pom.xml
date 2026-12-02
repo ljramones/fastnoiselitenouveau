@@ -34,16 +34,48 @@
 
     <build>
         <plugins>
-            <!-- Compiler plugin -->
+            <!-- Compiler plugin. The optional SIMD kernels compile against the incubating
+                 Vector API (module-info: requires static jdk.incubator.vector). -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <compilerArgs>
+                        <arg>--add-modules</arg>
+                        <arg>jdk.incubator.vector</arg>
+                    </compilerArgs>
+                </configuration>
             </plugin>
 
-            <!-- Surefire plugin for running tests -->
+            <!-- Surefire runs the whole suite twice: with the Vector API module, so bulk fills
+                 use the SIMD kernels, and without it, to prove the scalar fallback. The
+                 noisegen.test.expectSimd property lets tests assert which mode is active. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-test</id>
+                        <configuration>
+                            <argLine>--add-modules jdk.incubator.vector</argLine>
+                            <systemPropertyVariables>
+                                <noisegen.test.expectSimd>true</noisegen.test.expectSimd>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>scalar-fallback-test</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <noisegen.test.expectSimd>false</noisegen.test.expectSimd>
+                            </systemPropertyVariables>
+                            <reportsDirectory>${project.build.directory}/surefire-reports-scalar</reportsDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
 
             <!-- JAR plugin -->
