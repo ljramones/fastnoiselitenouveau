@@ -16,6 +16,8 @@ jobs:
           distribution: temurin
           java-version-file: .java-version
           cache: maven
+      - name: Check dependency boundary
+        run: python3 scripts/check-dependencies.py
       - name: Verify all Maven modules
         run: mvn --show-version --batch-mode --no-transfer-progress verify
       - name: Check launcher dependency resolution from a clean Maven repository
