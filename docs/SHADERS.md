@@ -42,6 +42,26 @@ The bridge's `GpuNoiseGraph` compiles supported 2D and 3D `NoiseNode` graphs int
 - **Speed (M4 Max, largest grids):** the GPU kernel is 6 to 61 times faster than this library's best CPU fill (SIMD on all 16 cores). Including the read-back into a `float[]`, it is 1.4 to 31 times faster. Each submission has a fixed cost of about 0.1 ms, so below about 1024² points for simple 2D noise (128² for cellular or fractal noise) the CPU fill is faster.
 - **Updating:** after a library update, copy the new `NoiseShaders.slangSource()` into DynamisGPU, rebuild the kernels and bump `fastnoiselitenouveau.version` (see the DynamisGPU doc's rebuilding section).
 
+### Large-world terrain grids
+
+DynamisGPU's `feat/gpu-large-world` branch adds `GpuWorldNoise` for plain and fractal 2D tiles and 3D volumes. Give each axis a double world origin, a double step and the signed 64-bit index of the window's first sample. Use the same origin and step for every tile so a shared edge has identical coordinates in both windows.
+
+```java
+import org.dynamisengine.gpu.noise.GpuWorldNoise;
+import org.dynamisengine.gpu.noise.GpuWorldNoise.Axis;
+
+var noise = new FastNoiseLite(1337);
+noise.SetNoiseType(FastNoiseLite.NoiseType.Perlin);
+var x = new Axis(1.0e12, 0.25, 256);        // sample indices 256 through 512
+var y = new Axis(-1.0e12, -0.375, 0);
+try (var tile = GpuWorldNoise.prepare2D(device, noise, 257, 257, x, y)) {
+    float[] heights = tile.fill();
+    tile.fill(42, heights, 0);               // reuse the geometry with a different seed
+}
+```
+
+`prepare3D` adds depth and a z axis. `encode(encoder, seed, buffer, offset)` keeps results on the GPU. Java computes the same double-coordinate lattice cells it uses for point sampling, and the GPU evaluates the noise and octave weights. All six sources, five noise fractals, 3D rotations and cellular modes are supported. Coordinate-table size depends on shape and settings. Preparation cost matters for tiles sampled only once. [Bridge API, memory use and numerical checks](https://github.com/ljramones/DynamicGPU/blob/20c15df0593af6f88054e1cd9aa56c584528d294/docs/primitives.md#large-world-terrain-grids) · [One-shot and reused-window benchmarks](https://github.com/ljramones/DynamicGPU/blob/20c15df0593af6f88054e1cd9aa56c584528d294/docs/benchmarks-noise.md#large-world-terrain-grids)
+
 ### Animated 4D slices
 
 On DynamisGPU's `feat/gpu-4d-slices` branch, a plain `GpuNoise` instance evaluates an xyz volume at a fixed fourth coordinate. Change `w` to animate the same spatial region. The Java CPU equivalent is `FastNoiseLite.fillGrid4D`. Both write x fastest, then y, then z.
@@ -195,7 +215,7 @@ Measured maximum |slang − java|, from the C++ build of the module on arm64 wit
 
 At default settings, every configuration is within 1e-5 at |x| ≤ 1e3 except the OpenSimplex2 3D PingPong (1.8e-5) and Ridged (1.01e-5) fractals. These are the steepest fields, on a path that always applies the 3D rotation. The P0 warp figure is close to the output-rounding floor, ulp(1000)/2 / amplitude.
 
-Keep `|x · frequency · lacunarity^(octaves−1)|` well below 2²⁴ for a useful fractional part. Above 2³¹ the int lattice cell overflows. For large worlds, rebase coordinates near the origin before sampling, as `DoublePrecisionNoise` does on the CPU.
+Keep `|x · frequency · lacunarity^(octaves−1)|` well below 2²⁴ for a useful fractional part. Above 2³¹ the int lattice cell overflows. The development bridge can retain double-coordinate lattice detail at large origins. [Large-world terrain grids](#large-world-terrain-grids)
 
 ### Building the Module Outside DynamisGPU
 

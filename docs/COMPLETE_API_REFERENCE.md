@@ -699,6 +699,8 @@ Transforms expose their parameters, which the [JSON codec](#json-serialization) 
 import com.cognitivedynamics.noisegen.spatial.*;
 ```
 
+For GPU terrain, the DynamisGPU development bridge samples a shared world grid using a double origin and step and a signed 64-bit first index on each axis. [Large-world GPU terrain](SHADERS.md#large-world-terrain-grids)
+
 ### ChunkedNoise
 Chunk indices are signed 64-bit integers. Use the long-coordinate accessors for large worlds. The legacy int-coordinate accessors throw `ArithmeticException` when an index exceeds their range.
 
