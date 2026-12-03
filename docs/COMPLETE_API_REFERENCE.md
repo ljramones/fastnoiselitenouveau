@@ -971,6 +971,29 @@ boolean analytic = deriv.isUsingAnalytical();   // enabled and supported
 
 The existing methods (`getNoiseWithGradient2D(float, float)`, `getGradient3D(float, float, float)`, `computeNormal2D`, `computeTBN`, `generateNormalMap`, ...) are unchanged in signature. They delegate to the new paths, so 3D and fractal configurations are analytic too. `getFBmWithGradient2D` and `getFBmWithGradient3D` sum octaves of the configured field themselves; they are not the facade's `FractalType.FBm`, which you get by configuring the fractal on the facade.
 
+### Gradients and normals from sampled grids
+
+`com.cognitivedynamics.noisegen.derivatives.GridDerivatives` works on an existing scalar tile or volume. It accepts output from ordinary fills, warped fills, or a custom density field. Use `NoiseDerivatives` for analytic derivatives at continuous coordinates. These bulk operations measure the slopes present at the grid's sampling resolution.
+
+| Operation | Output at each point |
+|---|---|
+| `gradients2D` | Two floats, dx and dy |
+| `heightNormals2D` | Unit XYZ normal to the height surface z = scale × value, with positive Z on a flat tile |
+| `gradients3D` | Three floats, dx, dy and dz |
+| `surfaceNormals3D` | Unit gradient pointing toward increasing density, with (0, 1, 0) where its length is below 0.0001 |
+
+```java
+float[] heights = new float[256 * 128];
+noise.fillWarpedGrid2D(warp, heights, 0, 256, 128, -64, 0, 0.5, 2);
+float[] normals = new float[3 * heights.length];
+GridDerivatives.heightNormals2D(heights, 0, 256, 128, 0.5f, 2f, 16f,
+        normals, 0, ForkJoinPool.commonPool());
+```
+
+Input and output offsets count floats. Output is tightly packed with X varying fastest, followed by Y and Z. Each method also has a sequential overload that omits the executor. Input and output ranges may use different parts of one array.
+
+Pass the signed world-space sample spacing on each axis. The interior uses the two neighboring samples, and each boundary uses the point and its one neighbor. A singleton axis has zero slope and accepts zero spacing. A longer axis requires nonzero spacing. For adjacent terrain tiles, compute with a one-sample border from neighboring tiles and consume the interior to get the same edge normals as a continuous grid.
+
 ### Non-Differentiable Points
 
 Where the field has a crease, the analytic gradient is one-sided:
