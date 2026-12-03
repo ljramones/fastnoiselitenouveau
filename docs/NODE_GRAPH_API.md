@@ -29,6 +29,28 @@ import com.cognitivedynamics.noisegen.io.NoiseJson;
 
 The graph uses the enums nested in `NoiseTypes`, not the ones nested in `FastNoiseLite`.
 
+## Running a graph on the GPU
+
+The `dynamis-gpu-noise` bridge in DynamisGPU accepts a `NoiseNode` built with the existing Java API. Graph execution is in development after DynamisGPU 1.15.0 and works with FastNoiseLite Nouveau 1.3.0. Compile once, then supply an evaluation seed and grid for each fill.
+
+```java
+NoiseGraph g = NoiseGraph.create();
+NoiseNode terrain = g.perlin().frequency(0.03125)
+        .add(g.value().frequency(0.0625).multiply(0.375))
+        .clamp(-0.75, 0.75);
+
+try (GpuNoiseGraph compiled = GpuNoiseGraph.compile(device, terrain)) {
+    var grid = new GpuNoise.Grid2D(1024, 1024, -512, -512, 1, 1);
+    float[] heights = compiled.fill2D(1337, grid);
+}
+```
+
+`GpuNoiseGraph` and `GpuNoise` are in `org.dynamisengine.gpu.noise`. A compiled graph also supports 3D volumes and writes into caller-owned device buffers using `encode2D` and `encode3D`. For example, record a graph volume and a surface-normal pass on the same command encoder.
+
+The bridge supports simplex (both variants and 3D rotations), Perlin, Value, ValueCubic, Cellular, facade settings sources, constants, add, subtract, multiply, min, max, blend, absolute value, invert and clamp. Coordinate modifiers, standalone fractal and warp nodes, Wavelet, sparse convolution, 4D and custom nodes remain CPU features. A facade settings source can still supply a configured fractal. Compilation reports the first unsupported node type.
+
+The GPU rounds coordinates and intermediate results to FP32. Use Java evaluation when a consumer requires double-coordinate behavior. Shared nodes are evaluated once per point. The compiler reuses storage after a node's last use and accepts up to 32 simultaneously live values. [GPU graph API and precision](https://github.com/ljramones/DynamicGPU/blob/c6b041b/docs/primitives.md#compiled-noise-graphs) · [Graph benchmarks](https://github.com/ljramones/DynamicGPU/blob/c6b041b/docs/benchmarks-noise.md#compiled-noise-graphs)
+
 ## Core Concepts
 
 ### Design Principles

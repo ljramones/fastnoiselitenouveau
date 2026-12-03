@@ -34,6 +34,8 @@ The bridge's `feat/warped-grids` branch adds `noise_warp_grid_3d` alongside the 
 
 The subsequent bridge branch adds `GpuGridDerivatives` to compute gradients and normals from an existing FP32 grid. Its compute shader lives in DynamisGPU and can consume the output of any plain or warped fill on the same encoder. The Java counterpart uses the same sampled-grid convention. [CPU grid API](COMPLETE_API_REFERENCE.md#gradients-and-normals-from-sampled-grids) · [GPU buffer API](https://github.com/ljramones/DynamicGPU/blob/feat/grid-derivatives/docs/primitives.md#gradients-and-normals-from-device-buffers)
 
+The bridge's `GpuNoiseGraph` compiles supported 2D and 3D `NoiseNode` graphs into a reusable GPU program. Each point evaluates its noise sources and arithmetic in one kernel, and the scalar output can feed `GpuGridDerivatives`. [Supported nodes and example](NODE_GRAPH_API.md#running-a-graph-on-the-gpu)
+
 - **Coverage:** every 2D and 3D facade mode: all noise types, all fractal types, 3D rotations, and single, progressive and independent domain warps. There is no GPU path for 1D or 4D.
 - **Accuracy (M4 Max, native Metal and MoltenVK):** bit for bit with a float replay of the facade (`GpuNoiseReference`). Against the facade itself, results differ only by float coordinate rounding: mostly within 5.2e-5 for coordinates up to 1e3. Single points can differ by more where the facade's own 3D OpenSimplex2 field is discontinuous, as in upstream FastNoiseLite.
 - **Devices:** the exact bound is verified on Apple GPUs only. Other Vulkan drivers may reassociate multiplies.
