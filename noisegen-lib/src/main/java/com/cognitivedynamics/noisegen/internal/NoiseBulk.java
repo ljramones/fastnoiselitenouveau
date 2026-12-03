@@ -2,6 +2,8 @@ package com.cognitivedynamics.noisegen.internal;
 
 import com.cognitivedynamics.noisegen.FastNoiseLite;
 import com.cognitivedynamics.noisegen.NoiseConfig;
+import com.cognitivedynamics.noisegen.Vector2d;
+import com.cognitivedynamics.noisegen.Vector3d;
 import com.cognitivedynamics.noisegen.simd.SimdSupport;
 
 /**
@@ -16,6 +18,42 @@ import com.cognitivedynamics.noisegen.simd.SimdSupport;
 public final class NoiseBulk {
 
     private NoiseBulk() {
+    }
+
+    /** Warps and samples whole X rows. Each worker reuses its own coordinate. */
+    public static void warpedGrid2D(FastNoiseLite noise, FastNoiseLite warp, int seed, float[] dest, int offset,
+                                    int width, int fromRow, int toRow, double startX, double startY,
+                                    double stepX, double stepY) {
+        Vector2d point = new Vector2d(0, 0);
+        for (int row = fromRow; row < toRow; row++) {
+            double y = startY + row * stepY;
+            int pos = offset + row * width;
+            for (int x = 0; x < width; x++) {
+                point.x = startX + x * stepX;
+                point.y = y;
+                warp.DomainWarp(point);
+                dest[pos + x] = noise.getNoiseWithSeed(seed, point.x, point.y);
+            }
+        }
+    }
+
+    /** Warps a volume in X-major order, preserving double world coordinates. */
+    public static void warpedGrid3D(FastNoiseLite noise, FastNoiseLite warp, int seed, float[] dest, int offset,
+                                    int width, int height, int fromRow, int toRow, double startX, double startY,
+                                    double startZ, double stepX, double stepY, double stepZ) {
+        Vector3d point = new Vector3d(0, 0, 0);
+        for (int row = fromRow; row < toRow; row++) {
+            double y = startY + (row % height) * stepY;
+            double z = startZ + (row / height) * stepZ;
+            int pos = offset + row * width;
+            for (int x = 0; x < width; x++) {
+                point.x = startX + x * stepX;
+                point.y = y;
+                point.z = z;
+                warp.DomainWarp(point);
+                dest[pos + x] = noise.getNoiseWithSeed(seed, point.x, point.y, point.z);
+            }
+        }
     }
 
     /** Fills rows {@code [fromRow, toRow)} of a 2D grid. */

@@ -30,12 +30,13 @@ public final class BulkChecks {
         nonNegative(height, "height");
         nonNegative(depth, "depth");
         if (offset < 0) throw new IllegalArgumentException("offset must be non-negative: " + offset);
-        long samples = (long) width * height * depth;
-        long floats = samples * components;
-        if (floats > Integer.MAX_VALUE) {
+        long plane = (long) width * height;
+        if (depth != 0 && plane > Integer.MAX_VALUE / components / depth) {
             throw new IllegalArgumentException("Grid of " + width + " x " + height + " x " + depth
                     + (components == 1 ? "" : " x " + components) + " values overflows int");
         }
+        long samples = plane * depth;
+        long floats = samples * components;
         if (offset + floats > dest.length) {
             throw new IllegalArgumentException("dest has length " + dest.length + " but the fill writes "
                     + floats + " values from offset " + offset);

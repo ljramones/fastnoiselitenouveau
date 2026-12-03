@@ -30,6 +30,10 @@ import com.cognitivedynamics.noisegen.NoiseTypes.*;
 import com.cognitivedynamics.noisegen.fractal.FractalProcessor;
 import com.cognitivedynamics.noisegen.generators.*;
 import com.cognitivedynamics.noisegen.warp.DomainWarpProcessor;
+import com.cognitivedynamics.noisegen.internal.NoiseBulk;
+import com.cognitivedynamics.noisegen.internal.TileRunner;
+import java.util.Objects;
+import java.util.concurrent.Executor;
 
 /**
  * FastNoiseLite - Fast portable noise library.
@@ -527,6 +531,123 @@ public class FastNoiseLite implements com.cognitivedynamics.noisegen.field.Noise
         com.cognitivedynamics.noisegen.internal.BulkChecks.finite(stepW, "stepW");
         com.cognitivedynamics.noisegen.internal.NoiseBulk.line4D(this, seed, dest, offset, count,
                 startX, startY, startZ, startW, stepX, stepY, stepZ, stepW);
+    }
+
+    /**
+     * Fills a 2D grid with this generator's configured seed after warping each world point
+     * with the independently configured warp generator.
+     * @see #fillWarpedGrid2D(FastNoiseLite, int, float[], int, int, int, double, double, double, double)
+     */
+    public void fillWarpedGrid2D(FastNoiseLite warp, float[] dest, int offset, int width, int height,
+                                  double startX, double startY, double stepX, double stepY) {
+        fillWarpedGrid2D(warp, config.getSeed(), dest, offset, width, height,
+                startX, startY, stepX, stepY);
+    }
+
+    /**
+     * Warps each point in double precision with {@code warp.DomainWarp(Vector2d)}, then
+     * samples this field with {@code getNoiseWithSeed(seed, ...)}. X varies fastest.
+     * Each axis uses {@code start + index * step}. The seed argument changes only the
+     * sampled field. Both generators must retain their settings throughout the call.
+     *
+     * @param warp generator that displaces the coordinates
+     * @param seed seed for the sampled field
+     * @param dest destination array
+     * @param offset first element written
+     * @param width samples along X
+     * @param height samples along Y
+     * @param startX origin along X
+     * @param startY origin along Y
+     * @param stepX spacing along X
+     * @param stepY spacing along Y
+     * @throws NullPointerException if the warp or destination is null
+     * @throws IllegalArgumentException for invalid dimensions, destination range, or coordinates
+     * @see #fillGrid2D(int, float[], int, int, int, double, double, double, double)
+     */
+    public void fillWarpedGrid2D(FastNoiseLite warp, int seed, float[] dest, int offset, int width, int height,
+                                  double startX, double startY, double stepX, double stepY) {
+        Objects.requireNonNull(warp, "warp");
+        checkGrid2D(dest, offset, width, height, startX, startY, stepX, stepY);
+        if (width == 0 || height == 0) return;
+        NoiseBulk.warpedGrid2D(this, warp, seed, dest, offset, width, 0, height,
+                startX, startY, stepX, stepY);
+    }
+
+    /**
+     * Parallel row-tiled variant with the same results as the sequential warped fill.
+     * The calling thread participates and waits for all writes before returning.
+     * @param executor executor for helper tasks
+     * @see #fillWarpedGrid2D(FastNoiseLite, int, float[], int, int, int, double, double, double, double)
+     */
+    public void fillWarpedGrid2D(FastNoiseLite warp, int seed, float[] dest, int offset, int width, int height,
+                                  double startX, double startY, double stepX, double stepY, Executor executor) {
+        Objects.requireNonNull(warp, "warp");
+        Objects.requireNonNull(executor, "executor");
+        checkGrid2D(dest, offset, width, height, startX, startY, stepX, stepY);
+        if (width == 0 || height == 0) return;
+        TileRunner.run(height, width, executor, (from, to) ->
+                NoiseBulk.warpedGrid2D(this, warp, seed, dest, offset, width, from, to,
+                        startX, startY, stepX, stepY));
+    }
+
+    /**
+     * Fills a 3D grid with this generator's configured seed after warping each world point
+     * with the independently configured warp generator.
+     * @see #fillWarpedGrid3D(FastNoiseLite, int, float[], int, int, int, int, double, double, double, double, double, double)
+     */
+    public void fillWarpedGrid3D(FastNoiseLite warp, float[] dest, int offset, int width, int height, int depth,
+                                  double startX, double startY, double startZ, double stepX, double stepY, double stepZ) {
+        fillWarpedGrid3D(warp, config.getSeed(), dest, offset, width, height, depth,
+                startX, startY, startZ, stepX, stepY, stepZ);
+    }
+
+    /**
+     * Warps each point in double precision with {@code warp.DomainWarp(Vector3d)}, then
+     * samples this field with {@code getNoiseWithSeed(seed, ...)}. X varies fastest.
+     * Each axis uses {@code start + index * step}. The seed argument changes only the
+     * sampled field. Both generators must retain their settings throughout the call.
+     *
+     * @param warp generator that displaces the coordinates
+     * @param seed seed for the sampled field
+     * @param dest destination array
+     * @param offset first element written
+     * @param width samples along X
+     * @param height samples along Y
+     * @param depth samples along Z
+     * @param startX origin along X
+     * @param startY origin along Y
+     * @param startZ origin along Z
+     * @param stepX spacing along X
+     * @param stepY spacing along Y
+     * @param stepZ spacing along Z
+     * @throws NullPointerException if the warp or destination is null
+     * @throws IllegalArgumentException for invalid dimensions, destination range, or coordinates
+     * @see #fillGrid3D(int, float[], int, int, int, int, double, double, double, double, double, double)
+     */
+    public void fillWarpedGrid3D(FastNoiseLite warp, int seed, float[] dest, int offset, int width, int height, int depth,
+                                  double startX, double startY, double startZ, double stepX, double stepY, double stepZ) {
+        Objects.requireNonNull(warp, "warp");
+        checkGrid3D(dest, offset, width, height, depth, startX, startY, startZ, stepX, stepY, stepZ);
+        if (width == 0 || height == 0 || depth == 0) return;
+        NoiseBulk.warpedGrid3D(this, warp, seed, dest, offset, width, height, 0, height * depth,
+                startX, startY, startZ, stepX, stepY, stepZ);
+    }
+
+    /**
+     * Parallel row-tiled variant with the same results as the sequential warped fill.
+     * The calling thread participates and waits for all writes before returning.
+     * @param executor executor for helper tasks
+     * @see #fillWarpedGrid3D(FastNoiseLite, int, float[], int, int, int, int, double, double, double, double, double, double)
+     */
+    public void fillWarpedGrid3D(FastNoiseLite warp, int seed, float[] dest, int offset, int width, int height, int depth,
+                                  double startX, double startY, double startZ, double stepX, double stepY, double stepZ, Executor executor) {
+        Objects.requireNonNull(warp, "warp");
+        Objects.requireNonNull(executor, "executor");
+        checkGrid3D(dest, offset, width, height, depth, startX, startY, startZ, stepX, stepY, stepZ);
+        if (width == 0 || height == 0 || depth == 0) return;
+        TileRunner.run(height * depth, width, executor, (from, to) ->
+                NoiseBulk.warpedGrid3D(this, warp, seed, dest, offset, width, height, from, to,
+                        startX, startY, startZ, stepX, stepY, stepZ));
     }
 
     private static void checkGrid2D(float[] dest, int offset, int width, int height,

@@ -439,6 +439,24 @@ The guarantee is that `tile[j * 256 + i] == noise.getNoiseWithSeed(42, originX +
 | `fillLine3D(...)` | `count, startX, startY, startZ, stepX, stepY, stepZ` |
 | `fillLine4D(...)` | `count, startX, startY, startZ, startW, stepX, stepY, stepZ, stepW` |
 
+### Warped grids
+
+`fillWarpedGrid2D` and `fillWarpedGrid3D` (in development after 1.3.0) warp each world point in double precision, then sample the receiving generator at the displaced point. They write into the supplied array, with X varying fastest, followed by Y and Z. Each tile reuses one mutable coordinate.
+
+```java
+FastNoiseLite warp = new FastNoiseLite(4321);
+warp.SetDomainWarpAmp(30f);
+FastNoiseLite noise = new FastNoiseLite(1337);
+float[] tile = new float[256 * 128];
+noise.fillWarpedGrid2D(warp, tile, 0, 256, 128, -128, -64, 1, 1);
+
+float[] volume = new float[64 * 32 * 16];
+noise.fillWarpedGrid3D(warp, 42, volume, 0, 64, 32, 16,
+        -32, -16, -8, 1, 1, 1, ForkJoinPool.commonPool());
+```
+
+Both dimensions accept a configured seed or an explicit sampling seed. The executor overload takes an explicit seed and waits for every tile to finish. The warp always uses its own configured seed, warp algorithm, rotation and fractal settings. Keep both generators' settings fixed during a fill. Sequential and parallel results match point-by-point `DomainWarp(Vector2d/Vector3d)` followed by `getNoiseWithSeed` bit for bit.
+
 ### Generic Fills Over Any Field (`FieldSampler`)
 
 These call `sample` once per value. For a `FastNoiseLite`, prefer its own fills, which can use SIMD kernels.

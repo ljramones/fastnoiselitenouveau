@@ -8,6 +8,7 @@ I still have to push this to Maven Central, but you can use it directly from Git
 
 - **Deterministic, versioned output.** The same settings, seed and coordinates give bit-identical results on every JDK 25+ platform. `NoiseVersion.ALGORITHM_VERSION` (now 2) tells you when seeded output changes, and `NoiseSeeds` turns 64-bit world seeds into well-mixed int seeds. See [COMPATIBILITY.md](docs/COMPATIBILITY.md) and [Seeds and Versioning](docs/COMPLETE_API_REFERENCE.md#seeds-and-versioning).
 - **Real 4D for every noise type, 4D domain warp and 1D noise.** Perlin, Value, ValueCubic and Cellular no longer fall back to 4D simplex; `DomainWarp` accepts `Vector4`/`Vector4d`; `GetNoise(x)` samples a 1D profile. See [4D Noise](docs/COMPLETE_API_REFERENCE.md#4d-noise) and [1D Noise](docs/COMPLETE_API_REFERENCE.md#1d-noise).
+- **Warped grids (in development).** Fill a caller-owned 2D tile or 3D volume with independently configured warp and noise generators. Sequential and parallel CPU fills preserve double-precision world coordinates. [API and examples](docs/COMPLETE_API_REFERENCE.md#warped-grids)
 - **Bulk fills and optional SIMD.** `fillGrid2D/3D/4D` and `fillLine*` write into your own `float[]` without allocating, optionally in parallel, and run SIMD kernels under `--add-modules jdk.incubator.vector`, always bit-identical to single-point sampling. See [Bulk Fills and Fields](docs/COMPLETE_API_REFERENCE.md#bulk-fills-and-fields) and [SIMD Acceleration](docs/COMPLETE_API_REFERENCE.md#simd-acceleration).
 - **Graph parity, `NoiseSettings` and JSON.** New graph nodes cover every facade feature (ping-pong, weighted FBm, simplex rotation, gradient warp, whole-configuration, wavelet and sparse-convolution sources). Settings and graphs save to and load from JSON. See [Facade Parity Nodes](docs/NODE_GRAPH_API.md#facade-parity-nodes), [NoiseSettings](docs/COMPLETE_API_REFERENCE.md#noisesettings) and [JSON](docs/COMPLETE_API_REFERENCE.md#json-serialization).
 - **Analytic derivatives everywhere.** `NoiseDerivatives` returns analytic gradients for every noise type and fractal in 2D and 3D, with values equal to `GetNoise`, plus allocation-free array variants. See [Noise Derivatives](docs/COMPLETE_API_REFERENCE.md#noise-derivatives).
@@ -261,6 +262,27 @@ Measured on December 2, 2026 using an Apple M4 Max with 128 GiB of memory, macOS
 | OpenSimplex2 2D | 108.30 |
 | OpenSimplex2 3D | 41.87 |
 | Progressive 2D (4 octaves) | 13.41 |
+
+### Warped grid fills
+
+On the M4 Max and JDK 25.0.4, the new CPU API was measured with an OpenSimplex2 warp (seed 4321, frequency 0.005, amplitude 30) followed by four-octave OpenSimplex2 FBm (seed 1337, frequency 0.01). The table gives median milliseconds per complete fill over five runs after three warmups. Both paths use double world coordinates and write into an existing array. The benchmark checks the two arrays for equality at each size.
+
+| Grid | One thread (ms) | 16-worker pool (ms) | Speedup |
+|---|---:|---:|---:|
+| 256² | 3.737 | 0.586 | 6.4× |
+| 1024² | 58.887 | 4.801 | 12.3× |
+| 2048² | 235.665 | 18.742 | 12.6× |
+| 32³ | 3.041 | 0.783 | 3.9× |
+| 64³ | 26.856 | 2.758 | 9.7× |
+| 128³ | 233.394 | 19.154 | 12.2× |
+
+Run the benchmark from the repository root on JDK 25.
+
+```sh
+mvn -pl noisegen-lib test-compile
+java -cp noisegen-lib/target/classes:noisegen-lib/target/test-classes \
+  com.cognitivedynamics.noisegen.benchmark.WarpedGridBenchmark
+```
 
 ### Node Graph System [EXT]
 

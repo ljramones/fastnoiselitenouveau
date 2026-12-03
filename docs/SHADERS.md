@@ -16,7 +16,7 @@ To run this shader on a GPU rather than compile it yourself, use the `GpuNoise` 
 | Maven module | `org.dynamisengine:dynamis-gpu-noise` (directory `dynamis-gpu-noise/`), JPMS module `org.dynamisengine.gpu.noise` |
 | Class | `org.dynamisengine.gpu.noise.GpuNoise` |
 | Shader copy | `dynamis-gpu-noise/src/main/slang/fastnoiselite.slang`: this library's `NoiseShaders.slangSource()` byte for byte, checked by `NoiseSlangSourceTest` |
-| Compiled kernels | `noise_grid_2d`, `noise_grid_3d`, `noise_warp_grid_2d` in `dynamis-gpu-noise/src/main/resources/org/dynamisengine/gpu/noise/kernels/` |
+| Released kernels (DynamisGPU 1.15.0) | `noise_grid_2d`, `noise_grid_3d`, `noise_warp_grid_2d` in `dynamis-gpu-noise/src/main/resources/org/dynamisengine/gpu/noise/kernels/` |
 | Usage and precision contract | `docs/primitives.md`, section "GPU noise (`dynamis-gpu-noise`)" |
 | Measurements | `docs/benchmarks-noise.md` |
 | Version pairing | DynamisGPU's root `pom.xml` property `fastnoiselitenouveau.version` (1.3.0) |
@@ -29,6 +29,8 @@ try (GpuDevice device = new MetalProvider().adapters().getFirst().open();
     float[] heights = gpu.fill2D(new GpuNoise.Grid2D(1024, 1024, 0f, 0f, 1f, 1f));
 }
 ```
+
+The bridge's `feat/warped-grids` branch adds `noise_warp_grid_3d` alongside the three released kernels. Use `GpuNoise.createWarped(device, warp, noise)` followed by `fill3D(grid)` for a Java array or `encode3D(encoder, grid, buffer, offset)` for a device buffer. Both forms warp and sample in one dispatch. The paired CPU operations are documented under [warped grids](COMPLETE_API_REFERENCE.md#warped-grids).
 
 - **Coverage:** every 2D and 3D facade mode: all noise types, all fractal types, 3D rotations, and single, progressive and independent domain warps. There is no GPU path for 1D or 4D.
 - **Accuracy (M4 Max, native Metal and MoltenVK):** bit for bit with a float replay of the facade (`GpuNoiseReference`). Against the facade itself, results differ only by float coordinate rounding: mostly within 5.2e-5 for coordinates up to 1e3. Single points can differ by more where the facade's own 3D OpenSimplex2 field is discontinuous, as in upstream FastNoiseLite.

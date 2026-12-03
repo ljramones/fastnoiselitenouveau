@@ -74,7 +74,7 @@ public final class TileRunner {
             for (int tile; (tile = next.getAndIncrement()) < tiles; ) {
                 int from = tile * rowsPerTile;
                 try {
-                    task.fill(from, Math.min(rows, from + rowsPerTile));
+                    task.fill(from, from + Math.min(rows - from, rowsPerTile));
                 } catch (Throwable failure) {
                     failures[tile] = failure;
                 } finally {
