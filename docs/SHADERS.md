@@ -42,6 +42,21 @@ The bridge's `GpuNoiseGraph` compiles supported 2D and 3D `NoiseNode` graphs int
 - **Speed (M4 Max, largest grids):** the GPU kernel is 6 to 61 times faster than this library's best CPU fill (SIMD on all 16 cores). Including the read-back into a `float[]`, it is 1.4 to 31 times faster. Each submission has a fixed cost of about 0.1 ms, so below about 1024² points for simple 2D noise (128² for cellular or fractal noise) the CPU fill is faster.
 - **Updating:** after a library update, copy the new `NoiseShaders.slangSource()` into DynamisGPU, rebuild the kernels and bump `fastnoiselitenouveau.version` (see the DynamisGPU doc's rebuilding section).
 
+### Analytic GPU gradients
+
+The DynamisGPU development bridge evaluates a plain field’s value and world-space gradient together in one dispatch. It supports the same six sources, five noise fractals, 3D rotations and cellular modes as Java `NoiseDerivatives`. A terrain vertex can use the slope at its exact position even when adjacent tiles have different sample spacing.
+
+```java
+var grid = new GpuNoise.Grid2D(257, 257, -32, -32, 0.25f, 0.25f);
+try (var gpu = GpuNoise.create(device, noise)) {
+    float[] samples = gpu.fillWithGradient2D(grid);
+    int i = 3 * (y * grid.width() + x);
+    float height = samples[i], dx = samples[i + 1], dy = samples[i + 2];
+}
+```
+
+Use `fillWithGradient3D` for packed `(value, dx, dy, dz)` records. The `encodeWithGradient2D` and `encodeWithGradient3D` variants write to a device buffer, with the offset measured in floats. A prepared large-world window offers `fillWithGradient(seed)` and `encodeWithGradient(encoder, seed, buffer, offset)` using its existing coordinate table. For gradients of a warped or edited heightmap, use the sampled-grid derivative API. [Bridge API and precision](https://github.com/ljramones/DynamicGPU/blob/8ba1dcdedc666d3ff6ebfbac5a8e204af19a8077/docs/primitives.md#analytic-value-and-gradients) · [Benchmark results](https://github.com/ljramones/DynamicGPU/blob/8ba1dcdedc666d3ff6ebfbac5a8e204af19a8077/docs/benchmarks-noise.md#analytic-value-and-gradients)
+
 ### Large-world terrain grids
 
 DynamisGPU's `feat/gpu-large-world` branch adds `GpuWorldNoise` for plain and fractal 2D tiles and 3D volumes. Give each axis a double world origin, a double step and the signed 64-bit index of the window's first sample. Use the same origin and step for every tile so a shared edge has identical coordinates in both windows.
