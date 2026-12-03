@@ -333,6 +333,8 @@ cells.SetFractalType(FastNoiseLite.FractalType.FBm);
 float animatedCells = cells.GetNoise(x, y, z, time);
 ```
 
+To animate the same field on a GPU, the DynamisGPU development bridge accepts the fourth coordinate per frame and can keep the resulting volume on the device. [Animated 4D slices](SHADERS.md#animated-4d-slices)
+
 ### 4D Implementations
 
 | Noise type | 4D implementation | Range guarantee |

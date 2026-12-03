@@ -36,11 +36,29 @@ The subsequent bridge branch adds `GpuGridDerivatives` to compute gradients and 
 
 The bridge's `GpuNoiseGraph` compiles supported 2D and 3D `NoiseNode` graphs into a reusable GPU program. Each point evaluates its noise sources and arithmetic in one kernel, and the scalar output can feed `GpuGridDerivatives`. [Supported nodes and example](NODE_GRAPH_API.md#running-a-graph-on-the-gpu)
 
-- **Coverage:** every 2D and 3D facade mode: all noise types, all fractal types, 3D rotations, and single, progressive and independent domain warps. There is no GPU path for 1D or 4D.
+- **Released coverage** includes every 2D and 3D facade noise type, fractal type and 3D rotation, plus the single, progressive and independent warp modes. Fixed-w 4D volumes are available on the bridge development branch. [Animated 4D slices](#animated-4d-slices)
 - **Accuracy (M4 Max, native Metal and MoltenVK):** bit for bit with a float replay of the facade (`GpuNoiseReference`). Against the facade itself, results differ only by float coordinate rounding: mostly within 5.2e-5 for coordinates up to 1e3. Single points can differ by more where the facade's own 3D OpenSimplex2 field is discontinuous, as in upstream FastNoiseLite.
 - **Devices:** the exact bound is verified on Apple GPUs only. Other Vulkan drivers may reassociate multiplies.
 - **Speed (M4 Max, largest grids):** the GPU kernel is 6 to 61 times faster than this library's best CPU fill (SIMD on all 16 cores). Including the read-back into a `float[]`, it is 1.4 to 31 times faster. Each submission has a fixed cost of about 0.1 ms, so below about 1024² points for simple 2D noise (128² for cellular or fractal noise) the CPU fill is faster.
 - **Updating:** after a library update, copy the new `NoiseShaders.slangSource()` into DynamisGPU, rebuild the kernels and bump `fastnoiselitenouveau.version` (see the DynamisGPU doc's rebuilding section).
+
+### Animated 4D slices
+
+On DynamisGPU's `feat/gpu-4d-slices` branch, a plain `GpuNoise` instance evaluates an xyz volume at a fixed fourth coordinate. Change `w` to animate the same spatial region. The Java CPU equivalent is `FastNoiseLite.fillGrid4D`. Both write x fastest, then y, then z.
+
+```java
+var noise = new FastNoiseLite(1337);
+noise.SetFractalType(FastNoiseLite.FractalType.FBm);
+var grid = GpuNoise.Grid3D.cube(128, -64, -64, -64);
+try (var gpu = GpuNoise.create(device, noise)) {
+    float[] frame = gpu.fill4D(grid, 0.0f);
+    gpu.fill4D(grid, 0.25f, frame, 0);    // overwrite the array with the next frame
+}
+```
+
+Use `gpu.encode4D(encoder, grid, w, buffer, offset)` to keep the frame on the device. The offset counts floats. Both OpenSimplex settings use 4D simplex, matching Java. Perlin, Value, ValueCubic and Cellular each use their own 4D field. All five sampling fractals scale the fourth coordinate along with xyz. GPU sampling uses FP32 coordinates and can diverge from Java's double-coordinate sampler as position or octave scale grows. GPU warp composition and compiled noise graphs operate in 2D and 3D.
+
+The 4D shader lives alongside the bridge kernels in DynamisGPU's `dynamis-gpu-noise/src/main/slang/`. It uses this library's released 1.3.0 settings layout. [Bridge API and precision measurements](https://github.com/ljramones/DynamicGPU/blob/8e98eb425bb6ef91892389056cff2cc2466ddc6c/docs/primitives.md#animated-4d-slices) · [CPU, Metal and MoltenVK benchmarks](https://github.com/ljramones/DynamicGPU/blob/8e98eb425bb6ef91892389056cff2cc2466ddc6c/docs/benchmarks-noise.md#animated-4d-slices)
 
 ## What It Covers
 
